@@ -337,8 +337,54 @@ public sealed class TopologyView : Control
                 result[ungrouped[i].Id] = new Vector(ux, uy + (i - (ungrouped.Count - 1) / 2.0) * 70);
         }
 
-        // 全部内容（含组框 padding）scale-to-fit
+        // 组框碰撞分离（防止方框互相重叠）
         var boxes = ComputeGroupBoxes(result, g);
+        var groupKeys = groups.Select(x => x.Key).ToList();
+
+        void ShiftGroup(string gid, Vector delta)
+        {
+            groupCenter[gid] += delta;
+            var r = boxes[gid];
+            boxes[gid] = new Rect(r.X + delta.X, r.Y + delta.Y, r.Width, r.Height);
+            foreach (var nd in groups.First(x => x.Key == gid))
+                result[nd.Id] += delta;
+        }
+
+        for (int iter = 0; iter < 200; iter++)
+        {
+            bool anyOverlap = false;
+            for (int i = 0; i < groupKeys.Count; i++)
+            {
+                for (int j = i + 1; j < groupKeys.Count; j++)
+                {
+                    var a = groupKeys[i];
+                    var b = groupKeys[j];
+                    var ra = boxes[a];
+                    var rb = boxes[b];
+                    double overlapX = Math.Min(ra.Right, rb.Right) - Math.Max(ra.Left, rb.Left);
+                    double overlapY = Math.Min(ra.Bottom, rb.Bottom) - Math.Max(ra.Top, rb.Top);
+                    if (overlapX <= 0 || overlapY <= 0) continue;
+                    anyOverlap = true;
+                    Vector dir;
+                    double push;
+                    if (overlapX < overlapY)
+                    {
+                        dir = ra.Center.X < rb.Center.X ? new Vector(-1, 0) : new Vector(1, 0);
+                        push = overlapX / 2 + 2;
+                    }
+                    else
+                    {
+                        dir = ra.Center.Y < rb.Center.Y ? new Vector(0, -1) : new Vector(0, 1);
+                        push = overlapY / 2 + 2;
+                    }
+                    ShiftGroup(a, -dir * push);
+                    ShiftGroup(b, dir * push);
+                }
+            }
+            if (!anyOverlap) break;
+        }
+
+        // 全部内容（含组框 padding）scale-to-fit
         double minX = result.Values.Min(p => p.X), maxX = result.Values.Max(p => p.X);
         double minY = result.Values.Min(p => p.Y), maxY = result.Values.Max(p => p.Y);
         foreach (var b in boxes.Values)

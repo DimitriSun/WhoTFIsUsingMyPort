@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
@@ -10,6 +11,15 @@ using Whotfisusingmyport.Core.Recording;
 using Whotfisusingmyport.Core.Replay;
 
 namespace Whotfisusingmyport.App.ViewModels;
+
+/// <summary>录制统计的按进程聚合行。</summary>
+public sealed class RecordingAggregateRow
+{
+    public required string ProcessName { get; init; }
+    public required string Path { get; init; }
+    public required int ConnCount { get; init; }
+    public required int ListenCount { get; init; }
+}
 
 /// <summary>统计页：实时统计（LiveCharts2）+ 录制统计 + 导出。</summary>
 public sealed class StatsWindowViewModel : ObservableObject
@@ -35,6 +45,9 @@ public sealed class StatsWindowViewModel : ObservableObject
     public PortSnapshot? LatestSnapshot { get; private set; }
     public ReplayEngine? Engine => _engine;
     public RecordingFile? LoadedFile => _loadedFile;
+
+    /// <summary>录制统计聚合表（按进程）。</summary>
+    public ObservableCollection<RecordingAggregateRow> AggregateRows { get; } = new();
 
     public string LiveSummary { get => _liveSummary; set => Set(ref _liveSummary, value); }
     public string RecFileInfo { get => _recFileInfo; set => Set(ref _recFileInfo, value); }
@@ -149,7 +162,7 @@ public sealed class StatsWindowViewModel : ObservableObject
             // 状态分布（末尾状态）
             var final = _engine.Reconstruct(_engine.EndTime);
             BuildStatePie(RecStatePie, final.Connections);
-            BuildTopProcessPieOrNone();
+            BuildAggregate(final);
 
             RecSummary = $"时长 {TimeSpan.FromSeconds(duration):hh\\:mm\\:ss} · 事件 {file.Events.Count} · 关键帧 {file.Keyframes.Count} · 进程 {file.Processes.Count} · 文件 {new FileInfo(path).Length / 1024.0:F0} KB";
             OnPropertyChanged(nameof(RecTrendSeries));
@@ -253,6 +266,27 @@ public sealed class StatsWindowViewModel : ObservableObject
     }
 
     private void BuildTopProcessPieOrNone() { /* 录制 TOP 进程沿用末尾状态饼图即可 */ }
+
+    /// <summary>构建按进程聚合的连接数统计表。</summary>
+    private void BuildAggregate(ReplayState state)
+    {
+        AggregateRows.Clear();
+        var byPid = state.Connections
+            .Where(c => c.Pid != 0) // 排除内核残留（TIME_WAIT pid=0）
+            .GroupBy(c => c.Pid);
+        foreach (var g in byPid.OrderByDescending(g => g.Count() + state.Listeners.Count(l => l.Pid == g.Key)))
+        {
+            state.Processes.TryGetValue(g.Key, out var p);
+            AggregateRows.Add(new RecordingAggregateRow
+            {
+                ProcessName = p?.Name ?? $"PID {g.Key}",
+                Path = p?.Path ?? "",
+                ConnCount = g.Count(),
+                ListenCount = state.Listeners.Count(l => l.Pid == g.Key),
+            });
+        }
+        OnPropertyChanged(nameof(AggregateRows));
+    }
 
     private static Axis DefaultAxis() => new()
     {

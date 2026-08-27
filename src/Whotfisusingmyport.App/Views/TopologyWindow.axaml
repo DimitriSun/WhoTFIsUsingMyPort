@@ -21,9 +21,9 @@
                  Text="当前状态的拓扑快照（箭头 = 发起方 → 监听方，粗细 = 连接数）" />
     </Grid>
 
-    <controls:TopologyView x:Name="Topology" Margin="10,0,10,8" />
-
     <TextBlock DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray"
                Text="{Binding Status}" />
+
+    <controls:TopologyView x:Name="Topology" Margin="10,0,10,8" />
   </DockPanel>
 </Window>

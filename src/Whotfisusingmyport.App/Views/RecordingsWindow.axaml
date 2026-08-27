@@ -18,11 +18,12 @@
 
     <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
               AutoGenerateColumns="False" IsReadOnly="True"
+              CanUserResizeColumns="True" CanUserSortColumns="True"
               GridLinesVisibility="Horizontal" HeadersVisibility="Column">
       <DataGrid.Columns>
         <DataGridTextColumn Header="文件名" Binding="{Binding Name}" Width="*" />
-        <DataGridTextColumn Header="大小" Binding="{Binding SizeText}" Width="100" />
-        <DataGridTextColumn Header="修改时间" Binding="{Binding Modified}" Width="150" />
+        <DataGridTextColumn Header="大小" Binding="{Binding SizeText}" Width="Auto" />
+        <DataGridTextColumn Header="修改时间" Binding="{Binding Modified}" Width="Auto" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

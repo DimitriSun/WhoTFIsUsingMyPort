@@ -29,6 +29,9 @@
     <controls:TimelineControl x:Name="Timeline" DockPanel.Dock="Top" Height="64"
                               Margin="10,0,10,4" />
 
+    <TextBlock DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray"
+               Text="{Binding Status}" />
+
     <TabControl Margin="10,0,10,8">
       <TabItem Header="拓扑">
         <controls:TopologyView x:Name="Topology" />
@@ -36,21 +39,19 @@
       <TabItem Header="连接表">
         <DataGrid x:Name="ReplayGrid" ItemsSource="{Binding Rows}"
                   AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserResizeColumns="True" CanUserSortColumns="True"
                   GridLinesVisibility="Horizontal" HeadersVisibility="Column">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="60" />
-            <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="105" />
-            <DataGridTextColumn Header="本地" Binding="{Binding Local}" Width="200" />
-            <DataGridTextColumn Header="远程" Binding="{Binding Remote}" Width="215" />
-            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="70" />
-            <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="150" />
+            <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="Auto" />
+            <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="Auto" />
+            <DataGridTextColumn Header="本地" Binding="{Binding Local}" Width="Auto" />
+            <DataGridTextColumn Header="远程" Binding="{Binding Remote}" Width="Auto" />
+            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="Auto" />
+            <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="Auto" />
             <DataGridTextColumn Header="进程路径" Binding="{Binding ProcessPath}" Width="*" />
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>
     </TabControl>
-
-    <TextBlock DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray"
-               Text="{Binding Status}" />
   </DockPanel>
 </Window>

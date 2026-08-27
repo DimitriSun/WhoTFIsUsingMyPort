@@ -13,6 +13,7 @@ public sealed class TopologyWindowViewModel : ObservableObject
     private AggregateMode _mode = AggregateMode.ProcessPath;
     private bool _showExternal = true;
     private bool _foldSystem = true;
+    private bool _capturing;
 
     public TopologyGraph? Graph
     {
@@ -63,8 +64,11 @@ public sealed class TopologyWindowViewModel : ObservableObject
 
     public async Task CaptureAsync()
     {
+        if (_capturing) return;
+        _capturing = true;
         try
         {
+            Status = "采集中…";
             var snap = await Task.Run(() => _collector.Capture());
             var state = new ReplayState { Ts = snap.CapturedAt };
             state.Connections.AddRange(snap.Connections);
@@ -77,6 +81,10 @@ public sealed class TopologyWindowViewModel : ObservableObject
         catch (Exception ex)
         {
             Status = $"快照失败: {ex.Message}";
+        }
+        finally
+        {
+            _capturing = false;
         }
     }
 }

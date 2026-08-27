@@ -32,6 +32,22 @@
                      Text="{Binding RecFileInfo}" />
         </Grid>
 
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <TextBlock DockPanel.Dock="Top" Text="连接数聚合（按进程）" FontWeight="Bold"
+                     Foreground="LightGray" Margin="0,0,0,4" />
+          <DataGrid ItemsSource="{Binding AggregateRows}" Height="190"
+                    AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserResizeColumns="True" CanUserSortColumns="True"
+                    GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="Auto" />
+              <DataGridTextColumn Header="连接数" Binding="{Binding ConnCount}" Width="Auto" />
+              <DataGridTextColumn Header="监听端口" Binding="{Binding ListenCount}" Width="Auto" />
+              <DataGridTextColumn Header="路径" Binding="{Binding Path}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+
         <Grid RowDefinitions="Auto,*,*" ColumnDefinitions="*,*" Margin="0,8,0,0"
               RowSpacing="8" ColumnSpacing="8">
           <TextBlock Grid.ColumnSpan="2" Text="{Binding RecSummary}" Foreground="Gray" />

@@ -75,6 +75,11 @@ public static class TopologyBuilder
             if (!listenerByPort.ContainsKey(k)) listenerByPort[k] = l.Pid;
         }
 
+        // PID → 第一个监听端口（出站连接归属用）
+        var pidFirstPort = new Dictionary<int, (string, int)>();
+        foreach (var kv in listenerByPort)
+            if (!pidFirstPort.ContainsKey(kv.Value)) pidFirstPort[kv.Value] = kv.Key;
+
         var portNodes = new Dictionary<(string, int), TopoNode>();
 
         // 端口模式节点：按进程分组时设置组信息（进程名画在组框上，节点只标端口号）
@@ -108,6 +113,20 @@ public static class TopologyBuilder
                         }
                         pn.Weight++;
                         SetPortNodeGroup(pn, lpid);
+
+                        // 客户端本地端口也是监听端口 → 画"端口→端口"内部互连箭头（临时端口客户端不画）
+                        var clientKey = (ProtoName(c.Protocol), c.LocalPort);
+                        if (c.LocalPort != c.RemotePort && listenerByPort.TryGetValue(clientKey, out var cpid))
+                        {
+                            if (!portNodes.TryGetValue(clientKey, out var cp))
+                            {
+                                cp = GetNode($"port:{clientKey.Item1}:{clientKey.Item2}", clientKey.Item2.ToString(), "port");
+                                portNodes[clientKey] = cp;
+                            }
+                            cp.Weight++;
+                            SetPortNodeGroup(cp, cpid);
+                            AddEdge(cp.Id, pn.Id, c.RemotePort?.ToString());
+                        }
                     }
                     else
                     {
@@ -129,9 +148,13 @@ public static class TopologyBuilder
                 if (mode is AggregateMode.Port or AggregateMode.PortWithProcess)
                 {
                     var key = (ProtoName(c.Protocol), c.LocalPort);
-                    // 仅入站（本地端口是监听端口）才建端口节点；
-                    // 出站连接的客户端临时端口是噪音（每次连接都不同），跳过
-                    if (!listenerByPort.ContainsKey(key)) continue;
+                    // 入站或监听端口出站：直接用本地监听端口
+                    if (!listenerByPort.ContainsKey(key))
+                    {
+                        // 出站且本地端口是临时端口：归属到发起进程的监听端口（该进程的端口在对外通信）
+                        // 进程无监听端口则跳过（纯客户端，端口模式无意义）
+                        if (!pidFirstPort.TryGetValue(c.Pid, out key)) continue;
+                    }
                     if (!portNodes.TryGetValue(key, out var pn))
                     {
                         pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");

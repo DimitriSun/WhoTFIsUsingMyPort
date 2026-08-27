@@ -10,8 +10,8 @@
     <!-- GUI 冒烟测试时临时置空：-p:ApplicationManifest= 从命令行覆盖 -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <Version>0.1.0</Version>
-    <Product>whoTFisusingmyport</Product>
-    <Description>Windows 端口可视化工具：谁在用我的端口</Description>
+    <Product>WhoTFIsUsingMyPort</Product>
+    <Description>WhoTFIsUsingMyPort — Windows 端口可视化工具：谁在用我的端口</Description>
     <Company>whotfisusingmyport</Company>
     <Copyright>2026</Copyright>
   </PropertyGroup>

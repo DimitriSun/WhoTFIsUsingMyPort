@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Whotfisusingmyport.App.Views.MainWindow"
-        Title="whoTFisusingmyport — 端口可视化"
+        Title="WhoTFIsUsingMyPort — 端口可视化"
         Width="1200" Height="760"
         WindowStartupLocation="CenterScreen">
 

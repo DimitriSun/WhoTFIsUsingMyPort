@@ -190,9 +190,46 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         var filtered = rows.ToList();
-        Rows.Clear();
-        foreach (var r in filtered) Rows.Add(r);
+        UpdateCollection(Rows, filtered);
 
         RowsUpdated?.Invoke();
+    }
+
+    /// <summary>
+    /// 增量更新集合：内容不变的行复用旧对象（DataGrid 不重建这些行 → 滚动位置自然保持）。
+    /// </summary>
+    private static void UpdateCollection(ObservableCollection<PortRowViewModel> target, List<PortRowViewModel> source)
+    {
+        // 1. 移除已消失的行
+        var sourceSet = new HashSet<PortRowViewModel>(source);
+        for (int i = target.Count - 1; i >= 0; i--)
+        {
+            if (!sourceSet.Contains(target[i]))
+                target.RemoveAt(i);
+        }
+
+        // 2. 调整顺序 + 插入新增行（内容相等的旧行保留）
+        int ti = 0;
+        for (int si = 0; si < source.Count; si++)
+        {
+            var item = source[si];
+            if (ti < target.Count && target[ti].Equals(item)) { ti++; continue; }
+            int found = -1;
+            for (int j = ti; j < target.Count; j++)
+            {
+                if (target[j].Equals(item)) { found = j; break; }
+            }
+            if (found >= 0)
+            {
+                target.Move(found, ti);
+                ti++;
+            }
+            else
+            {
+                target.Insert(ti, item);
+                ti++;
+            }
+        }
+        while (target.Count > source.Count) target.RemoveAt(target.Count - 1);
     }
 }

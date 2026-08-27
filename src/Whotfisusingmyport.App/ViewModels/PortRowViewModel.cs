@@ -3,7 +3,7 @@ using Whotfisusingmyport.Core.Model;
 namespace Whotfisusingmyport.App.ViewModels;
 
 /// <summary>列表页的一行：连接 + 进程信息 + 服务名。</summary>
-public sealed class PortRowViewModel
+public sealed class PortRowViewModel : IEquatable<PortRowViewModel>
 {
     public PortRowViewModel(ConnectionInfo c, ProcessDetail? p, IReadOnlyList<string> services)
     {
@@ -33,4 +33,20 @@ public sealed class PortRowViewModel
     public string ProcessPath { get; }
     public string CommandLine { get; }
     public string Services { get; }
+
+    /// <summary>内容相等（用于刷新时复用未变化的行，保持 DataGrid 滚动位置）。</summary>
+    public bool Equals(PortRowViewModel? other) =>
+        other is not null &&
+        Protocol == other.Protocol &&
+        State == other.State &&
+        Local == other.Local &&
+        Remote == other.Remote &&
+        Pid == other.Pid &&
+        ProcessName == other.ProcessName &&
+        ProcessPath == other.ProcessPath &&
+        Services == other.Services;
+
+    public override bool Equals(object? obj) => Equals(obj as PortRowViewModel);
+
+    public override int GetHashCode() => HashCode.Combine(Protocol, State, Local, Remote, Pid, ProcessName, ProcessPath, Services);
 }

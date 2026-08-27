@@ -77,10 +77,15 @@ public static class TopologyBuilder
 
         var portNodes = new Dictionary<(string, int), TopoNode>();
 
-        // 端口模式节点标签：可选附带监听进程名
-        string PortNodeLabel(int port, int pid) => mode == AggregateMode.PortWithProcess
-            ? $"{port}\n{ProcLabel(pid)}"
-            : port.ToString();
+        // 端口模式节点：按进程分组时设置组信息（进程名画在组框上，节点只标端口号）
+        void SetPortNodeGroup(TopoNode node, int pid)
+        {
+            if (mode == AggregateMode.PortWithProcess)
+            {
+                node.GroupId = ProcId(pid);
+                node.GroupLabel = ProcLabel(pid);
+            }
+        }
 
         foreach (var c in state.Connections)
         {
@@ -98,10 +103,11 @@ public static class TopologyBuilder
                         var key = (ProtoName(c.Protocol), c.RemotePort ?? 0);
                         if (!portNodes.TryGetValue(key, out var pn))
                         {
-                            pn = GetNode($"port:{key.Item1}:{key.Item2}", PortNodeLabel(key.Item2, lpid), "port");
+                            pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");
                             portNodes[key] = pn;
                         }
                         pn.Weight++;
+                        SetPortNodeGroup(pn, lpid);
                     }
                     else
                     {
@@ -125,11 +131,12 @@ public static class TopologyBuilder
                     var key = (ProtoName(c.Protocol), c.LocalPort);
                     if (!portNodes.TryGetValue(key, out var pn))
                     {
-                        var owner = listenerByPort.TryGetValue(key, out var opid) ? opid : c.Pid;
-                        pn = GetNode($"port:{key.Item1}:{key.Item2}", PortNodeLabel(key.Item2, owner), "port");
+                        pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");
                         portNodes[key] = pn;
                     }
                     pn.Weight++;
+                    var ownerPid = listenerByPort.TryGetValue(key, out var op) ? op : c.Pid;
+                    SetPortNodeGroup(pn, ownerPid);
                     AddEdge(pn.Id, extId);
                     GetNode(extId, extLabel, "ext").Weight++;
                 }
@@ -150,7 +157,10 @@ public static class TopologyBuilder
             {
                 var key = (ProtoName(l.Protocol), l.Port);
                 if (!portNodes.ContainsKey(key))
-                    GetNode($"port:{key.Item1}:{key.Item2}", PortNodeLabel(key.Item2, l.Pid), "port");
+                {
+                    var pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");
+                    SetPortNodeGroup(pn, l.Pid);
+                }
             }
         }
 

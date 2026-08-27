@@ -29,6 +29,12 @@ public sealed class TopoNode
 
     /// <summary>连接权重（port 模式 = 入站连接数）。</summary>
     public int Weight { get; set; }
+
+    /// <summary>分组布局：组标识（如进程），端口节点按进程分组画方框。</summary>
+    public string? GroupId { get; set; }
+
+    /// <summary>组显示名（如进程名）。</summary>
+    public string? GroupLabel { get; set; }
 }
 
 public sealed class TopoEdge

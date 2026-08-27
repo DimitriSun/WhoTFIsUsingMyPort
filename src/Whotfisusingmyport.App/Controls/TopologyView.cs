@@ -8,19 +8,21 @@ using Whotfisusingmyport.Core.Topology;
 namespace Whotfisusingmyport.App.Controls;
 
 /// <summary>
-/// 拓扑图渲染：力导向布局（按节点数自适应）+ scale-to-fit 充分利用窗口空间
-/// + 节点位置动画过渡（时间轴移动/播放时平滑迁移）。
+/// 拓扑图渲染：
+/// - 普通模式：力导向布局 + scale-to-fit + 节点位置动画过渡
+/// - 分组模式（按端口带进程名）：每个进程一个方框，进程名标在框上，框内环形排列端口节点
 /// 箭头边方向 = 发起方 → 监听方；边粗细 = 连接数。
 /// </summary>
 public sealed class TopologyView : Control
 {
     private TopologyGraph? _graph;
-    private Dictionary<string, Vector>? _target;        // 目标布局（力导向 + 归一化）
+    private Dictionary<string, Vector>? _target;        // 目标布局
     private Dictionary<string, Vector> _current = new(); // 当前渲染位置（动画插值）
     private Size _layoutSize;
     private DispatcherTimer? _animTimer;
     private bool _animating;
     private Vector _lastCenter = new(0, 0);
+    private bool _grouped;
 
     public TopologyGraph? Graph
     {
@@ -45,13 +47,14 @@ public sealed class TopologyView : Control
             return;
         }
 
+        _grouped = _graph.Nodes.Any(n => n.GroupId is not null);
+
         // 布局尺寸变化或首次 → 重算目标布局
         if (_target is null || _layoutSize != size)
         {
-            _target = ComputeLayout(_graph, size);
+            _target = _grouped ? ComputeGroupLayout(_graph, size) : ComputeLayout(_graph, size);
             _layoutSize = size;
             _lastCenter = new Vector(size.Width / 2, size.Height / 2);
-            // 新出现的节点从控件中心开始，向目标平滑移动
             foreach (var (id, pos) in _target)
             {
                 if (!_current.ContainsKey(id))
@@ -60,6 +63,22 @@ public sealed class TopologyView : Control
         }
 
         var renderPos = _current;
+
+        if (_grouped)
+        {
+            // 组框（每帧从当前节点位置计算，动画跟随）
+            foreach (var (gid, box) in ComputeGroupBoxes(renderPos, _graph))
+            {
+                var bg = new SolidColorBrush(Color.FromArgb(0x40, 0x40, 0x6A, 0x80));
+                var border = new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0x8A, 0xB0, 0xC0)), 1);
+                context.DrawRectangle(bg, border, box, 8, 8);
+                // 组名（框顶）
+                var glabel = _graph.Nodes.FirstOrDefault(n => n.GroupId == gid)?.GroupLabel ?? gid;
+                var gf = new FormattedText(glabel, CultureInfo.CurrentUICulture,
+                    FlowDirection.LeftToRight, Typeface.Default, 13, new SolidColorBrush(Color.FromRgb(0x9A, 0xC8, 0xF0)));
+                context.DrawText(gf, new Point(box.Center.X - gf.Width / 2, box.Top + 3));
+            }
+        }
 
         // 边（先画，避免盖住节点）
         foreach (var e in _graph.Edges)
@@ -81,7 +100,7 @@ public sealed class TopologyView : Control
         }
 
         // 节点
-        double r = NodeRadius(_graph.Nodes.Count);
+        double r = NodeRadius(_graph.Nodes.Count) * (_grouped ? 0.6 : 1.0);
         foreach (var n in _graph.Nodes)
         {
             if (!renderPos.TryGetValue(n.Id, out var v)) continue;
@@ -89,11 +108,11 @@ public sealed class TopologyView : Control
             var fill = n.Kind switch
             {
                 "ext" => new SolidColorBrush(Color.FromRgb(0x5A, 0x2E, 0x2E)),
-                "port" => new SolidColorBrush(Color.FromRgb(0x4A, 0x4A, 0x2E)),
+                "port" => new SolidColorBrush(Color.FromRgb(0x2E, 0x5A, 0x4E)),
                 _ => new SolidColorBrush(Color.FromRgb(0x2E, 0x4A, 0x5A)),
             };
-            context.DrawEllipse(fill, new Pen(Brushes.WhiteSmoke, 1.5), p, r, r);
-            DrawLabel(context, n.Label, new Point(p.X, p.Y + r + 4), 12, Brushes.White);
+            context.DrawEllipse(fill, new Pen(Brushes.WhiteSmoke, 1.2), p, r, r);
+            DrawLabel(context, n.Label, new Point(p.X, p.Y + r + 3), _grouped ? 11 : 12, Brushes.White);
         }
     }
 
@@ -140,7 +159,6 @@ public sealed class TopologyView : Control
                 _current[id] = t;
             }
         }
-        // 移除已消失的节点
         foreach (var id in _current.Keys.Where(k => !_target.ContainsKey(k)).ToList())
             _current.Remove(id);
 
@@ -153,7 +171,7 @@ public sealed class TopologyView : Control
         }
     }
 
-    // ---------- 布局 ----------
+    // ---------- 普通布局（力导向） ----------
 
     private static Dictionary<string, Vector> ComputeLayout(TopologyGraph g, Size size)
     {
@@ -167,7 +185,6 @@ public sealed class TopologyView : Control
         double availH = Math.Max(100, size.Height - margin * 2);
         double cx = size.Width / 2, cy = size.Height / 2;
 
-        // 力导向参数按节点数自适应（节点多 → 理想距离小、斥力大、迭代少）
         double idealDist = Math.Clamp(Math.Sqrt(availW * availH / Math.Max(1, n)) * 1.7, 55, 240);
         double repulsion = Math.Max(2500, (availW * availH) / Math.Max(4, n) * 0.6);
         double springK = 0.035;
@@ -185,7 +202,6 @@ public sealed class TopologyView : Control
 
         for (int iter = 0; iter < iterations; iter++)
         {
-            // 互斥力（全对）
             for (int i = 0; i < n; i++)
             {
                 for (int j = i + 1; j < n; j++)
@@ -200,7 +216,6 @@ public sealed class TopologyView : Control
                     vel[b] -= dir * f;
                 }
             }
-            // 弹簧（沿边，理想距离 = 理想间距）
             foreach (var e in g.Edges)
             {
                 if (!pos.ContainsKey(e.From) || !pos.ContainsKey(e.To)) continue;
@@ -211,11 +226,9 @@ public sealed class TopologyView : Control
                 vel[e.From] += dir * f;
                 vel[e.To] -= dir * f;
             }
-            // 中心引力（很弱，防止散开）
             var center = new Vector(cx, cy);
             foreach (var nd in nodes)
                 vel[nd.Id] += (center - pos[nd.Id]) * 0.0012;
-            // 积分 + 阻尼
             foreach (var nd in nodes)
             {
                 var id = nd.Id;
@@ -227,12 +240,12 @@ public sealed class TopologyView : Control
             }
         }
 
-        // 归一化 + scale-to-fit：把布局包围盒缩放到可用区域，充分利用窗口
+        // 归一化 + scale-to-fit
         double minX = pos.Values.Min(p => p.X), maxX = pos.Values.Max(p => p.X);
         double minY = pos.Values.Min(p => p.Y), maxY = pos.Values.Max(p => p.Y);
         double bw = Math.Max(1, maxX - minX), bh = Math.Max(1, maxY - minY);
         double scale = Math.Min(availW / bw, availH / bh);
-        scale = Math.Min(scale, 4.0); // 图很小时不放大过头
+        scale = Math.Min(scale, 4.0);
         double offsetX = margin + (availW - bw * scale) / 2;
         double offsetY = margin + (availH - bh * scale) / 2;
         foreach (var nd in nodes)
@@ -245,10 +258,130 @@ public sealed class TopologyView : Control
         return result;
     }
 
+    // ---------- 分组布局（进程方框） ----------
+
+    private static Dictionary<string, Vector> ComputeGroupLayout(TopologyGraph g, Size size)
+    {
+        var nodes = g.Nodes;
+        var result = new Dictionary<string, Vector>();
+        var groups = nodes.Where(n => n.GroupId is not null).GroupBy(n => n.GroupId!).ToList();
+        var ungrouped = nodes.Where(n => n.GroupId is null).ToList();
+
+        double margin = 70;
+        double availW = Math.Max(120, size.Width - margin * 2);
+        double availH = Math.Max(120, size.Height - margin * 2);
+        double cx = size.Width / 2, cy = size.Height / 2;
+
+        // 组间力导向（组质量 = 节点数）
+        var groupCenter = new Dictionary<string, Vector>();
+        var groupVel = new Dictionary<string, Vector>();
+        int G = groups.Count;
+        double radius = Math.Min(availW, availH) * 0.35;
+        for (int i = 0; i < G; i++)
+        {
+            double ang = 2 * Math.PI * i / Math.Max(1, G) - Math.PI / 2;
+            groupCenter[groups[i].Key] = new Vector(cx + Math.Cos(ang) * radius, cy + Math.Sin(ang) * radius);
+            groupVel[groups[i].Key] = new Vector();
+        }
+
+        for (int iter = 0; iter < 250; iter++)
+        {
+            for (int i = 0; i < G; i++)
+            {
+                for (int j = i + 1; j < G; j++)
+                {
+                    var a = groups[i].Key;
+                    var b = groups[j].Key;
+                    var d = groupCenter[a] - groupCenter[b];
+                    double dist = Math.Max(60, d.Length);
+                    var dir = d / dist;
+                    double mass = Math.Max(1, (groups[i].Count() + groups[j].Count()) / 2.0);
+                    double f = 50000 * mass / (dist * dist);
+                    groupVel[a] += dir * f;
+                    groupVel[b] -= dir * f;
+                }
+            }
+            var center = new Vector(cx, cy);
+            foreach (var grp in groups)
+                groupVel[grp.Key] += (center - groupCenter[grp.Key]) * 0.008;
+            foreach (var grp in groups)
+            {
+                var id = grp.Key;
+                groupVel[id] *= 0.82;
+                var np = groupCenter[id] + groupVel[id];
+                groupCenter[id] = new Vector(
+                    Math.Clamp(np.X, margin + 80, size.Width - margin - 80),
+                    Math.Clamp(np.Y, margin + 80, size.Height - margin - 80));
+            }
+        }
+
+        // 组内环形排列
+        foreach (var grp in groups)
+        {
+            var list = grp.ToList();
+            int n = list.Count;
+            double rr = Math.Max(26, n * 30 / (2 * Math.PI));
+            var c = groupCenter[grp.Key];
+            for (int i = 0; i < n; i++)
+            {
+                double ang = 2 * Math.PI * i / Math.Max(1, n) - Math.PI / 2;
+                result[list[i].Id] = new Vector(c.X + Math.Cos(ang) * rr, c.Y + Math.Sin(ang) * rr);
+            }
+        }
+
+        // 无组节点（外网）放右侧
+        if (ungrouped.Count > 0)
+        {
+            double ux = size.Width - margin, uy = size.Height / 2;
+            for (int i = 0; i < ungrouped.Count; i++)
+                result[ungrouped[i].Id] = new Vector(ux, uy + (i - (ungrouped.Count - 1) / 2.0) * 70);
+        }
+
+        // 全部内容（含组框 padding）scale-to-fit
+        var boxes = ComputeGroupBoxes(result, g);
+        double minX = result.Values.Min(p => p.X), maxX = result.Values.Max(p => p.X);
+        double minY = result.Values.Min(p => p.Y), maxY = result.Values.Max(p => p.Y);
+        foreach (var b in boxes.Values)
+        {
+            minX = Math.Min(minX, b.Left); maxX = Math.Max(maxX, b.Right);
+            minY = Math.Min(minY, b.Top); maxY = Math.Max(maxY, b.Bottom);
+        }
+        double bw = Math.Max(1, maxX - minX), bh = Math.Max(1, maxY - minY);
+        double scale = Math.Min(availW / bw, availH / bh);
+        scale = Math.Min(scale, 2.5);
+        double offsetX = margin + (availW - bw * scale) / 2 - minX * scale;
+        double offsetY = margin + (availH - bh * scale) / 2 - minY * scale;
+        var scaled = new Dictionary<string, Vector>();
+        foreach (var (id, p) in result)
+            scaled[id] = new Vector(p.X * scale + offsetX, p.Y * scale + offsetY);
+        return scaled;
+    }
+
+    /// <summary>按当前节点位置计算每个组的方框（每帧调用，动画跟随）。</summary>
+    private static Dictionary<string, Rect> ComputeGroupBoxes(Dictionary<string, Vector> pos, TopologyGraph g)
+    {
+        var boxes = new Dictionary<string, Rect>();
+        foreach (var grp in g.Nodes.Where(n => n.GroupId is not null).GroupBy(n => n.GroupId!))
+        {
+            var members = grp.Select(n => n.Id).Where(pos.ContainsKey).ToList();
+            if (members.Count == 0) continue;
+            double minX = pos[members[0]].X, maxX = minX, minY = pos[members[0]].Y, maxY = minY;
+            foreach (var id in members)
+            {
+                var p = pos[id];
+                minX = Math.Min(minX, p.X); maxX = Math.Max(maxX, p.X);
+                minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y);
+            }
+            double pad = 30;
+            boxes[grp.Key] = new Rect(minX - pad, minY - pad - 20, (maxX - minX) + pad * 2, (maxY - minY) + pad * 2 + 20);
+        }
+        return boxes;
+    }
+
     private static double NodeRadius(int nodeCount) =>
         Math.Clamp(26 - nodeCount * 0.18, 9, 26);
 
-    /// <summary>绘制节点标签，支持 '\n' 多行（如"端口号 + 进程名"）。</summary>
+    /// <summary>绘制节点标签。</summary>
     private static void DrawLabel(DrawingContext context, string label, Point origin, double fontSize, IBrush brush)
     {
         var lines = label.Split('\n');

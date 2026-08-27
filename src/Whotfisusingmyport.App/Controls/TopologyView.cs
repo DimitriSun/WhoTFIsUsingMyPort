@@ -112,6 +112,7 @@ public sealed class TopologyView : Control
 
         // 节点
         double r = NodeRadius(_graph.Nodes.Count) * (_grouped ? 0.6 : 1.0);
+        bool drawNodeLabels = !_grouped || _graph.Nodes.Count <= 40; // 分组模式节点过多时省略文字
         foreach (var n in _graph.Nodes)
         {
             if (!renderPos.TryGetValue(n.Id, out var v)) continue;
@@ -123,7 +124,8 @@ public sealed class TopologyView : Control
                 _ => new SolidColorBrush(Color.FromRgb(0x2E, 0x4A, 0x5A)),
             };
             context.DrawEllipse(fill, new Pen(Brushes.WhiteSmoke, 1.2), p, r, r);
-            DrawLabel(context, n.Label, new Point(p.X, p.Y + r + 3), _grouped ? 11 : 12, Brushes.White);
+            if (drawNodeLabels)
+                DrawLabel(context, n.Label, new Point(p.X, p.Y + r + 3), _grouped ? 11 : 12, Brushes.White);
         }
     }
 
@@ -326,17 +328,32 @@ public sealed class TopologyView : Control
             }
         }
 
-        // 组内环形排列
+        // 组内布局：节点少用环形，多时用网格（网格更紧凑，避免单框过大被缩小）
         foreach (var grp in groups)
         {
             var list = grp.ToList();
             int n = list.Count;
-            double rr = Math.Max(26, n * 30 / (2 * Math.PI));
             var c = groupCenter[grp.Key];
-            for (int i = 0; i < n; i++)
+            if (n <= 12)
             {
-                double ang = 2 * Math.PI * i / Math.Max(1, n) - Math.PI / 2;
-                result[list[i].Id] = new Vector(c.X + Math.Cos(ang) * rr, c.Y + Math.Sin(ang) * rr);
+                double rr = Math.Max(26, n * 30 / (2 * Math.PI));
+                for (int i = 0; i < n; i++)
+                {
+                    double ang = 2 * Math.PI * i / Math.Max(1, n) - Math.PI / 2;
+                    result[list[i].Id] = new Vector(c.X + Math.Cos(ang) * rr, c.Y + Math.Sin(ang) * rr);
+                }
+            }
+            else
+            {
+                int cols = (int)Math.Ceiling(Math.Sqrt(n * 1.4));
+                int rows = (int)Math.Ceiling((double)n / cols);
+                for (int i = 0; i < n; i++)
+                {
+                    int r = i / cols, col = i % cols;
+                    result[list[i].Id] = new Vector(
+                        c.X - (cols - 1) * 18 + col * 36,
+                        c.Y - (rows - 1) * 18 + r * 36);
+                }
             }
         }
 
@@ -467,7 +484,9 @@ public sealed class TopologyView : Control
                 minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y);
             }
             double pad = 30;
-            boxes[grp.Key] = new Rect(minX - pad, minY - pad - 20, (maxX - minX) + pad * 2, (maxY - minY) + pad * 2 + 20);
+            double w = Math.Max(90, (maxX - minX) + pad * 2);
+            double h = Math.Max(60, (maxY - minY) + pad * 2 + 20);
+            boxes[grp.Key] = new Rect(minX - pad, minY - pad - 20, w, h);
         }
         return boxes;
     }

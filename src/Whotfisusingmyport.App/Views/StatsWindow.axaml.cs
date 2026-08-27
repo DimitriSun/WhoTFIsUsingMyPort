@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -14,6 +15,43 @@ public partial class StatsWindow : Window
         InitializeComponent();
         Icon = WindowIconHelper.AppIcon;
         DataContext = _vm;
+
+        // LiveCharts 的 Series/XAxes 通过 code-behind 驱动（比 XAML 绑定更可控）
+        _vm.PropertyChanged += OnVmPropertyChanged;
+        PushCharts();
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(StatsWindowViewModel.LiveTopProcess):
+            case nameof(StatsWindowViewModel.LiveTopXAxes):
+            case nameof(StatsWindowViewModel.LiveTrendSeries):
+            case nameof(StatsWindowViewModel.LiveTrendXAxes):
+            case nameof(StatsWindowViewModel.LiveTrendYAxes):
+            case nameof(StatsWindowViewModel.RecTrendSeries):
+            case nameof(StatsWindowViewModel.RecTrendXAxes):
+            case nameof(StatsWindowViewModel.RecTrendYAxes):
+            case nameof(StatsWindowViewModel.RecEventRateSeries):
+            case nameof(StatsWindowViewModel.RecEventXAxes):
+                PushCharts();
+                break;
+        }
+    }
+
+    private void PushCharts()
+    {
+        TopChart.Series = _vm.LiveTopProcess;
+        TopChart.XAxes = _vm.LiveTopXAxes;
+        TrendChart.Series = _vm.LiveTrendSeries;
+        TrendChart.XAxes = _vm.LiveTrendXAxes;
+        TrendChart.YAxes = _vm.LiveTrendYAxes;
+        RecTrendChart.Series = _vm.RecTrendSeries;
+        RecTrendChart.XAxes = _vm.RecTrendXAxes;
+        RecTrendChart.YAxes = _vm.RecTrendYAxes;
+        RecRateChart.Series = _vm.RecEventRateSeries;
+        RecRateChart.XAxes = _vm.RecEventXAxes;
     }
 
     private async void OnOpenClick(object? sender, RoutedEventArgs e)

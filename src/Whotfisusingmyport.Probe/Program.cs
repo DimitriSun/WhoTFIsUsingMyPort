@@ -163,11 +163,21 @@ static void TopologyAndExportTest()
     state.Listeners.AddRange(snap.Listeners);
     foreach (var (k, v) in snap.Processes) state.Processes[k] = v;
 
-    foreach (var mode in new[] { AggregateMode.ProcessPath, AggregateMode.ProcessName, AggregateMode.Port, AggregateMode.RemoteNet })
+    foreach (var mode in new[]
+             {
+                 AggregateMode.ProcessPath, AggregateMode.ProcessName,
+                 AggregateMode.Port, AggregateMode.PortWithProcess, AggregateMode.RemoteNet,
+             })
     {
         var g = TopologyBuilder.Build(state, mode, showExternal: true, foldSystem: true);
         Console.WriteLine($"  {mode,-13}: 节点={g.Nodes.Count,3} 边={g.Edges.Count,3} 内部={g.InternalConnCount,3} 外部={g.ExternalConnCount,3}");
     }
+
+    // 端口（带进程名）模式节点抽样
+    var gpp = TopologyBuilder.Build(state, AggregateMode.PortWithProcess, true, true);
+    Console.WriteLine("  -- 端口（带进程名）节点抽样 --");
+    foreach (var n in gpp.Nodes.Where(n => n.Kind == "port").Take(6))
+        Console.WriteLine($"    [{n.Kind}] {n.Label.Replace("\n", " | ")}  w={n.Weight}");
 
     // 采样拓扑内容（进程路径模式）
     var gp = TopologyBuilder.Build(state, AggregateMode.ProcessPath, true, true);

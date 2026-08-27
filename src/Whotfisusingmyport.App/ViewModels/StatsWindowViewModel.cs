@@ -12,11 +12,18 @@ using Whotfisusingmyport.Core.Replay;
 
 namespace Whotfisusingmyport.App.ViewModels;
 
-/// <summary>录制统计的按进程聚合行。</summary>
+/// <summary>录制统计聚合维度。</summary>
+public enum AggDimension
+{
+    Process,
+    Port,
+}
+
+/// <summary>录制统计的聚合行。</summary>
 public sealed class RecordingAggregateRow
 {
-    public required string ProcessName { get; init; }
-    public required string Path { get; init; }
+    public required string Primary { get; init; }
+    public required string Secondary { get; init; }
     public required int ConnCount { get; init; }
     public required int ListenCount { get; init; }
 }
@@ -34,6 +41,7 @@ public sealed class StatsWindowViewModel : ObservableObject
     private string _liveSummary = "采集启动中…";
     private string _recFileInfo = "未打开录制文件";
     private string _recSummary = "";
+    private AggDimension _dimension = AggDimension.Process;
 
     public StatsWindowViewModel()
     {
@@ -46,28 +54,68 @@ public sealed class StatsWindowViewModel : ObservableObject
     public ReplayEngine? Engine => _engine;
     public RecordingFile? LoadedFile => _loadedFile;
 
-    /// <summary>录制统计聚合表（按进程）。</summary>
+    /// <summary>录制统计聚合表。</summary>
     public ObservableCollection<RecordingAggregateRow> AggregateRows { get; } = new();
 
     public string LiveSummary { get => _liveSummary; set => Set(ref _liveSummary, value); }
     public string RecFileInfo { get => _recFileInfo; set => Set(ref _recFileInfo, value); }
     public string RecSummary { get => _recSummary; set => Set(ref _recSummary, value); }
 
-    // ---- 实时图表 ----
-    public List<ISeries> LiveStatePie { get; } = new();
-    public List<ISeries> LiveTopProcess { get; } = new();
-    public List<ISeries> LiveTrendSeries { get; } = new();
-    public List<Axis> LiveTrendXAxes { get; } = new();
-    public List<Axis> LiveTrendYAxes { get; } = new();
-    public List<Axis> LiveTopXAxes { get; } = new();
+    public IReadOnlyList<string> DimensionNames { get; } = new[] { "按进程", "按端口" };
+
+    public int DimensionIndex
+    {
+        get => (int)_dimension;
+        set
+        {
+            if (SetDim((AggDimension)value))
+            {
+                if (_engine is not null)
+                {
+                    var final = _engine.Reconstruct(_engine.EndTime);
+                    BuildAggregate(final);
+                }
+            }
+        }
+    }
+
+    public string Col1Header => _dimension == AggDimension.Process ? "进程名" : "端口";
+    public string Col2Header => _dimension == AggDimension.Process ? "路径" : "进程名";
+
+    private bool SetDim(AggDimension value)
+    {
+        if (_dimension == value) return false;
+        _dimension = value;
+        OnPropertyChanged(nameof(Col1Header));
+        OnPropertyChanged(nameof(Col2Header));
+        return true;
+    }
+
+    // ---- 实时图表（每次构建新实例，LiveCharts 对相同引用不触发更新）----
+    private List<ISeries> _liveTopProcess = new();
+    private List<ISeries> _liveTrendSeries = new();
+    private List<Axis> _liveTrendXAxes = new();
+    private List<Axis> _liveTrendYAxes = new();
+    private List<Axis> _liveTopXAxes = new();
+
+    public List<ISeries> LiveTopProcess => _liveTopProcess;
+    public List<ISeries> LiveTrendSeries => _liveTrendSeries;
+    public List<Axis> LiveTrendXAxes => _liveTrendXAxes;
+    public List<Axis> LiveTrendYAxes => _liveTrendYAxes;
+    public List<Axis> LiveTopXAxes => _liveTopXAxes;
 
     // ---- 录制图表 ----
-    public List<ISeries> RecTrendSeries { get; } = new();
-    public List<ISeries> RecEventRateSeries { get; } = new();
-    public List<ISeries> RecStatePie { get; } = new();
-    public List<Axis> RecTrendXAxes { get; } = new();
-    public List<Axis> RecTrendYAxes { get; } = new();
-    public List<Axis> RecEventXAxes { get; } = new();
+    private List<ISeries> _recTrendSeries = new();
+    private List<ISeries> _recEventRateSeries = new();
+    private List<Axis> _recTrendXAxes = new();
+    private List<Axis> _recTrendYAxes = new();
+    private List<Axis> _recEventXAxes = new();
+
+    public List<ISeries> RecTrendSeries => _recTrendSeries;
+    public List<ISeries> RecEventRateSeries => _recEventRateSeries;
+    public List<Axis> RecTrendXAxes => _recTrendXAxes;
+    public List<Axis> RecTrendYAxes => _recTrendYAxes;
+    public List<Axis> RecEventXAxes => _recEventXAxes;
 
     public async Task RefreshLiveAsync()
     {
@@ -82,7 +130,6 @@ public sealed class StatsWindowViewModel : ObservableObject
             _rateHistory.Add(diff.Events.Count(e => e.Ty == "connect"));
             if (_rateHistory.Count > 60) _rateHistory.RemoveAt(0);
 
-            BuildStatePie(LiveStatePie, snap.Connections);
             BuildTopProcess(snap);
             BuildLiveTrend(snap);
             LiveSummary = $"快照 {snap.CapturedAt:HH:mm:ss} · 连接 {snap.Connections.Count} · 监听 {snap.Listeners.Count} · 进程 {snap.Processes.Count} · 新建/2s {(_rateHistory.Count == 0 ? 0 : _rateHistory[^1])}";
@@ -111,24 +158,27 @@ public sealed class StatsWindowViewModel : ObservableObject
                 counts.Add(_engine.Reconstruct(t).Connections.Count);
             }
 
-            RecTrendSeries.Clear();
-            RecTrendSeries.Add(new LineSeries<double>
+            _recTrendSeries = new List<ISeries>
             {
-                Values = counts,
-                Name = "连接数",
-                Stroke = new SolidColorPaint(SKColors.SteelBlue) { StrokeThickness = 2 },
-                Fill = null,
-                GeometrySize = 0,
-            });
-            RecTrendXAxes.Clear();
-            RecTrendXAxes.Add(new Axis
+                new LineSeries<double>
+                {
+                    Values = counts,
+                    Name = "连接数",
+                    Stroke = new SolidColorPaint(SKColors.SteelBlue) { StrokeThickness = 2 },
+                    Fill = null,
+                    GeometrySize = 0,
+                },
+            };
+            _recTrendXAxes = new List<Axis>
             {
-                Labeler = v => FormatSeconds(v * duration / samples),
-                LabelsPaint = new SolidColorPaint(SKColors.LightGray),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
-            });
-            RecTrendYAxes.Clear();
-            RecTrendYAxes.Add(DefaultAxis());
+                new Axis
+                {
+                    Labeler = v => FormatSeconds(v * duration / samples),
+                    LabelsPaint = new SolidColorPaint(SKColors.LightGray),
+                    SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
+                },
+            };
+            _recTrendYAxes = new List<Axis> { DefaultAxis() };
 
             // 事件速率：按秒统计 connect
             var perSec = file.Events.Where(e => e.Ty == "connect")
@@ -142,32 +192,34 @@ public sealed class StatsWindowViewModel : ObservableObject
                 long min = secs.Min(), max = secs.Max();
                 for (long s = min; s <= max; s++) rateValues.Add(perSec.GetValueOrDefault(s, 0));
             }
-            RecEventRateSeries.Clear();
-            RecEventRateSeries.Add(new LineSeries<double>
+            _recEventRateSeries = new List<ISeries>
             {
-                Values = rateValues,
-                Name = "新连接/秒",
-                Stroke = new SolidColorPaint(SKColors.Orange) { StrokeThickness = 2 },
-                Fill = null,
-                GeometrySize = 0,
-            });
-            RecEventXAxes.Clear();
-            RecEventXAxes.Add(new Axis
+                new LineSeries<double>
+                {
+                    Values = rateValues,
+                    Name = "新连接/秒",
+                    Stroke = new SolidColorPaint(SKColors.Orange) { StrokeThickness = 2 },
+                    Fill = null,
+                    GeometrySize = 0,
+                },
+            };
+            _recEventXAxes = new List<Axis>
             {
-                Labeler = v => FormatSeconds(v),
-                LabelsPaint = new SolidColorPaint(SKColors.LightGray),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
-            });
+                new Axis
+                {
+                    Labeler = v => FormatSeconds(v),
+                    LabelsPaint = new SolidColorPaint(SKColors.LightGray),
+                    SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
+                },
+            };
 
-            // 状态分布（末尾状态）
+            // 聚合表（最终状态）
             var final = _engine.Reconstruct(_engine.EndTime);
-            BuildStatePie(RecStatePie, final.Connections);
             BuildAggregate(final);
 
             RecSummary = $"时长 {TimeSpan.FromSeconds(duration):hh\\:mm\\:ss} · 事件 {file.Events.Count} · 关键帧 {file.Keyframes.Count} · 进程 {file.Processes.Count} · 文件 {new FileInfo(path).Length / 1024.0:F0} KB";
             OnPropertyChanged(nameof(RecTrendSeries));
             OnPropertyChanged(nameof(RecEventRateSeries));
-            OnPropertyChanged(nameof(RecStatePie));
             OnPropertyChanged(nameof(RecTrendXAxes));
             OnPropertyChanged(nameof(RecTrendYAxes));
             OnPropertyChanged(nameof(RecEventXAxes));
@@ -188,32 +240,8 @@ public sealed class StatsWindowViewModel : ObservableObject
     }
 
     // ---------- 内部 ----------
-    private void BuildStatePie(List<ISeries> target, IEnumerable<ConnectionInfo> conns)
-    {
-        target.Clear();
-        var palette = new[]
-        {
-            new SKColor(0x5B, 0x8D, 0xEF), new SKColor(0xEF, 0xA8, 0x4B), new SKColor(0x7E, 0xC8, 0x6F),
-            new SKColor(0xEF, 0x6E, 0x6E), new SKColor(0x9B, 0x7E, 0xD8), new SKColor(0x4B, 0xC8, 0xC8),
-            new SKColor(0xE0, 0x5B, 0xB0),
-        };
-        int i = 0;
-        foreach (var g in conns.GroupBy(c => c.State).OrderByDescending(g => g.Count()))
-        {
-            target.Add(new PieSeries<double>
-            {
-                Values = new[] { (double)g.Count() },
-                Name = $"{g.Key} ({g.Count()})",
-                Fill = new SolidColorPaint(palette[i % palette.Length]),
-                MaxRadialColumnWidth = double.PositiveInfinity,
-            });
-            i++;
-        }
-    }
-
     private void BuildTopProcess(PortSnapshot snap)
     {
-        LiveTopProcess.Clear();
         var top = snap.Connections
             .GroupBy(c => c.Pid)
             .Select(g => new { Pid = g.Key, Count = g.Count() })
@@ -222,69 +250,104 @@ public sealed class StatsWindowViewModel : ObservableObject
             .ToList();
         var labels = top.Select(x =>
             snap.Processes.TryGetValue(x.Pid, out var p) ? p.Name : $"PID {x.Pid}").ToList();
-        LiveTopProcess.Add(new ColumnSeries<double>
+
+        _liveTopProcess = new List<ISeries>
         {
-            Values = top.Select(x => (double)x.Count).ToList(),
-            Name = "连接数",
-            Fill = new SolidColorPaint(new SKColor(0x5B, 0x8D, 0xEF)),
-        });
-        LiveTopXAxes.Clear();
-        LiveTopXAxes.Add(new Axis
+            new ColumnSeries<double>
+            {
+                Values = top.Select(x => (double)x.Count).ToList(),
+                Name = "连接数",
+                Fill = new SolidColorPaint(new SKColor(0x5B, 0x8D, 0xEF)),
+            },
+        };
+        _liveTopXAxes = new List<Axis>
         {
-            Labels = labels,
-            LabelsPaint = new SolidColorPaint(SKColors.LightGray),
-            SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
-        });
+            new Axis
+            {
+                Labels = labels,
+                LabelsPaint = new SolidColorPaint(SKColors.LightGray),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
+            },
+        };
         OnPropertyChanged(nameof(LiveTopProcess));
         OnPropertyChanged(nameof(LiveTopXAxes));
     }
 
     private void BuildLiveTrend(PortSnapshot snap)
     {
-        LiveTrendSeries.Clear();
-        LiveTrendSeries.Add(new LineSeries<double>
+        _liveTrendSeries = new List<ISeries>
         {
-            Values = _connHistory.ToList(),
-            Name = "连接数",
-            Stroke = new SolidColorPaint(SKColors.SteelBlue) { StrokeThickness = 2 },
-            Fill = null,
-            GeometrySize = 0,
-        });
-        LiveTrendXAxes.Clear();
-        LiveTrendXAxes.Add(new Axis
+            new LineSeries<double>
+            {
+                Values = _connHistory.ToList(),
+                Name = "连接数",
+                Stroke = new SolidColorPaint(SKColors.SteelBlue) { StrokeThickness = 2 },
+                Fill = null,
+                GeometrySize = 0,
+            },
+        };
+        _liveTrendXAxes = new List<Axis>
         {
-            Labeler = v => $"-{(_connHistory.Count - v):F0}s",
-            LabelsPaint = new SolidColorPaint(SKColors.LightGray),
-            SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
-        });
-        LiveTrendYAxes.Clear();
-        LiveTrendYAxes.Add(DefaultAxis());
-        OnPropertyChanged(nameof(LiveStatePie));
+            new Axis
+            {
+                Labeler = v => $"-{(_connHistory.Count - v):F0}s",
+                LabelsPaint = new SolidColorPaint(SKColors.LightGray),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(60, 60, 60)) { StrokeThickness = 1 },
+            },
+        };
+        _liveTrendYAxes = new List<Axis> { DefaultAxis() };
         OnPropertyChanged(nameof(LiveTrendSeries));
         OnPropertyChanged(nameof(LiveTrendXAxes));
         OnPropertyChanged(nameof(LiveTrendYAxes));
     }
 
-    private void BuildTopProcessPieOrNone() { /* 录制 TOP 进程沿用末尾状态饼图即可 */ }
-
-    /// <summary>构建按进程聚合的连接数统计表。</summary>
+    /// <summary>构建聚合表（按进程或按端口）。</summary>
     private void BuildAggregate(ReplayState state)
     {
         AggregateRows.Clear();
-        var byPid = state.Connections
-            .Where(c => c.Pid != 0) // 排除内核残留（TIME_WAIT pid=0）
-            .GroupBy(c => c.Pid);
-        foreach (var g in byPid.OrderByDescending(g => g.Count() + state.Listeners.Count(l => l.Pid == g.Key)))
+
+        if (_dimension == AggDimension.Process)
         {
-            state.Processes.TryGetValue(g.Key, out var p);
-            AggregateRows.Add(new RecordingAggregateRow
+            var byPid = state.Connections
+                .Where(c => c.Pid != 0) // 排除内核残留（TIME_WAIT pid=0）
+                .GroupBy(c => c.Pid);
+            foreach (var g in byPid.OrderByDescending(g => g.Count() + state.Listeners.Count(l => l.Pid == g.Key)))
             {
-                ProcessName = p?.Name ?? $"PID {g.Key}",
-                Path = p?.Path ?? "",
-                ConnCount = g.Count(),
-                ListenCount = state.Listeners.Count(l => l.Pid == g.Key),
-            });
+                state.Processes.TryGetValue(g.Key, out var p);
+                AggregateRows.Add(new RecordingAggregateRow
+                {
+                    Primary = p?.Name ?? $"PID {g.Key}",
+                    Secondary = p?.Path ?? "",
+                    ConnCount = g.Count(),
+                    ListenCount = state.Listeners.Count(l => l.Pid == g.Key),
+                });
+            }
         }
+        else
+        {
+            var byPort = state.Connections
+                .Where(c => c.Pid != 0)
+                .SelectMany(c => new[] { c.LocalPort, c.RemotePort ?? 0 })
+                .Where(p => p != 0)
+                .Distinct();
+            foreach (var port in byPort.OrderByDescending(p =>
+                         state.Connections.Count(c => c.LocalPort == p || c.RemotePort == p) +
+                         state.Listeners.Count(l => l.Port == p)))
+            {
+                var owner = state.Listeners.FirstOrDefault(l => l.Port == port);
+                string ownerName = "-";
+                if (owner is not null && state.Processes.TryGetValue(owner.Pid, out var op))
+                    ownerName = op.Name;
+                AggregateRows.Add(new RecordingAggregateRow
+                {
+                    Primary = port.ToString(),
+                    Secondary = ownerName,
+                    ConnCount = state.Connections.Count(c => c.LocalPort == port || c.RemotePort == port),
+                    ListenCount = state.Listeners.Count(l => l.Port == port),
+                });
+            }
+        }
+
         OnPropertyChanged(nameof(AggregateRows));
     }
 

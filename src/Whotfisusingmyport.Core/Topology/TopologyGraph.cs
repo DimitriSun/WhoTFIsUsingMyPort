@@ -12,6 +12,9 @@ public enum AggregateMode
     /// <summary>按端口聚合（节点 = 监听端口，权重 = 被连接数）。</summary>
     Port,
 
+    /// <summary>按端口聚合，节点下方标注监听进程名。</summary>
+    PortWithProcess,
+
     /// <summary>外部按远程网段 /24 聚合。</summary>
     RemoteNet,
 }

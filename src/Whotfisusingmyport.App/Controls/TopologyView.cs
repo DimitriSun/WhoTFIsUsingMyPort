@@ -93,9 +93,7 @@ public sealed class TopologyView : Control
                 _ => new SolidColorBrush(Color.FromRgb(0x2E, 0x4A, 0x5A)),
             };
             context.DrawEllipse(fill, new Pen(Brushes.WhiteSmoke, 1.5), p, r, r);
-            var tf = new FormattedText(n.Label, CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight, Typeface.Default, 12, Brushes.White);
-            context.DrawText(tf, new Point(p.X - tf.Width / 2, p.Y + r + 4));
+            DrawLabel(context, n.Label, new Point(p.X, p.Y + r + 4), 12, Brushes.White);
         }
     }
 
@@ -249,6 +247,20 @@ public sealed class TopologyView : Control
 
     private static double NodeRadius(int nodeCount) =>
         Math.Clamp(26 - nodeCount * 0.18, 9, 26);
+
+    /// <summary>绘制节点标签，支持 '\n' 多行（如"端口号 + 进程名"）。</summary>
+    private static void DrawLabel(DrawingContext context, string label, Point origin, double fontSize, IBrush brush)
+    {
+        var lines = label.Split('\n');
+        double y = origin.Y;
+        foreach (var line in lines)
+        {
+            var ft = new FormattedText(line, CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight, Typeface.Default, fontSize, brush);
+            context.DrawText(ft, new Point(origin.X - ft.Width / 2, y));
+            y += ft.Height + 1;
+        }
+    }
 
     private static void DrawArrow(DrawingContext context, Point from, Point to, IBrush brush)
     {

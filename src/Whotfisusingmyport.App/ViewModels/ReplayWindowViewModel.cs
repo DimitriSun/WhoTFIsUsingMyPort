@@ -63,7 +63,7 @@ public sealed class ReplayWindowViewModel : ObservableObject
     }
 
     public IReadOnlyList<string> ModeNames { get; } =
-        new[] { "按进程路径", "按进程名", "按端口", "按远程网段" };
+        new[] { "按进程路径", "按进程名", "按端口", "按端口（带进程名）", "按远程网段" };
 
     public int ModeIndex
     {

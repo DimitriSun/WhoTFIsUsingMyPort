@@ -26,6 +26,10 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public ObservableCollection<PortRowViewModel> Rows { get; } = new();
 
+    /// <summary>刷新/过滤前后触发（供 UI 保持滚动位置）。</summary>
+    public event Action? RowsUpdating;
+    public event Action? RowsUpdated;
+
     /// <summary>实时连接计数（所有刷新共用）。</summary>
     public ConnectionCounter Counter { get; } = new();
 
@@ -165,6 +169,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private void ApplyFilter()
     {
+        RowsUpdating?.Invoke();
+
         var q = _searchText?.Trim();
         IEnumerable<PortRowViewModel> rows = _allRows;
 
@@ -186,5 +192,7 @@ public sealed class MainWindowViewModel : ObservableObject
         var filtered = rows.ToList();
         Rows.Clear();
         foreach (var r in filtered) Rows.Add(r);
+
+        RowsUpdated?.Invoke();
     }
 }

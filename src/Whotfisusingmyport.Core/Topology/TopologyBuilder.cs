@@ -77,6 +77,11 @@ public static class TopologyBuilder
 
         var portNodes = new Dictionary<(string, int), TopoNode>();
 
+        // 端口模式节点标签：可选附带监听进程名
+        string PortNodeLabel(int port, int pid) => mode == AggregateMode.PortWithProcess
+            ? $"{port}\n{ProcLabel(pid)}"
+            : port.ToString();
+
         foreach (var c in state.Connections)
         {
             if (c.State == "LISTEN" || c.RemoteAddress is null) continue;
@@ -88,12 +93,12 @@ public static class TopologyBuilder
                 if (listenerByPort.TryGetValue((ProtoName(c.Protocol), c.RemotePort ?? 0), out var lpid))
                 {
                     g.InternalConnCount++;
-                    if (mode == AggregateMode.Port)
+                    if (mode is AggregateMode.Port or AggregateMode.PortWithProcess)
                     {
                         var key = (ProtoName(c.Protocol), c.RemotePort ?? 0);
                         if (!portNodes.TryGetValue(key, out var pn))
                         {
-                            pn = GetNode($"port:{key.Item1}:{key.Item2}", $"{key.Item2}", "port");
+                            pn = GetNode($"port:{key.Item1}:{key.Item2}", PortNodeLabel(key.Item2, lpid), "port");
                             portNodes[key] = pn;
                         }
                         pn.Weight++;
@@ -115,12 +120,13 @@ public static class TopologyBuilder
                     ? ExtNet(remote)
                     : ("ext:all", "外网");
 
-                if (mode == AggregateMode.Port)
+                if (mode is AggregateMode.Port or AggregateMode.PortWithProcess)
                 {
                     var key = (ProtoName(c.Protocol), c.LocalPort);
                     if (!portNodes.TryGetValue(key, out var pn))
                     {
-                        pn = GetNode($"port:{key.Item1}:{key.Item2}", $"{key.Item2}", "port");
+                        var owner = listenerByPort.TryGetValue(key, out var opid) ? opid : c.Pid;
+                        pn = GetNode($"port:{key.Item1}:{key.Item2}", PortNodeLabel(key.Item2, owner), "port");
                         portNodes[key] = pn;
                     }
                     pn.Weight++;
@@ -138,13 +144,13 @@ public static class TopologyBuilder
         }
 
         // port 模式额外加监听节点（无连接的端口也显示）
-        if (mode == AggregateMode.Port)
+        if (mode is AggregateMode.Port or AggregateMode.PortWithProcess)
         {
             foreach (var l in state.Listeners)
             {
                 var key = (ProtoName(l.Protocol), l.Port);
                 if (!portNodes.ContainsKey(key))
-                    GetNode($"port:{key.Item1}:{key.Item2}", $"{key.Item2}", "port");
+                    GetNode($"port:{key.Item1}:{key.Item2}", PortNodeLabel(key.Item2, l.Pid), "port");
             }
         }
 

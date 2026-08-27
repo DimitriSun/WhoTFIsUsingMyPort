@@ -112,8 +112,8 @@ public sealed class TopologyView : Control
 
         // 节点
         double r = NodeRadius(_graph.Nodes.Count) * (_grouped ? 0.6 : 1.0);
-        // 分组模式网格间距固定(36px)，端口号文字放得下；仅极端海量节点时才省略
-        bool drawNodeLabels = _graph.Nodes.Count <= 120;
+        // 端口号始终显示；仅极端海量节点(>200)时省略以防完全糊住
+        bool drawNodeLabels = _graph.Nodes.Count <= 200;
         foreach (var n in _graph.Nodes)
         {
             if (!renderPos.TryGetValue(n.Id, out var v)) continue;

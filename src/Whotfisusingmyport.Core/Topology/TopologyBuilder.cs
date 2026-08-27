@@ -129,13 +129,16 @@ public static class TopologyBuilder
                 if (mode is AggregateMode.Port or AggregateMode.PortWithProcess)
                 {
                     var key = (ProtoName(c.Protocol), c.LocalPort);
+                    // 仅入站（本地端口是监听端口）才建端口节点；
+                    // 出站连接的客户端临时端口是噪音（每次连接都不同），跳过
+                    if (!listenerByPort.ContainsKey(key)) continue;
                     if (!portNodes.TryGetValue(key, out var pn))
                     {
                         pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");
                         portNodes[key] = pn;
                     }
                     pn.Weight++;
-                    var ownerPid = listenerByPort.TryGetValue(key, out var op) ? op : c.Pid;
+                    listenerByPort.TryGetValue(key, out var ownerPid);
                     SetPortNodeGroup(pn, ownerPid);
                     AddEdge(pn.Id, extId);
                     GetNode(extId, extLabel, "ext").Weight++;

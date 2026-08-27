@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Whotfisusingmyport.App.Controls"
+        x:Class="Whotfisusingmyport.App.Views.ReplayWindow"
+        Title="录制回放"
+        Width="1200" Height="780"
+        WindowStartupLocation="CenterOwner">
+
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="10,8,10,8"
+          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
+          ColumnSpacing="10">
+      <Button Grid.Column="0" Content="打开录制文件…" Click="OnOpenClick" />
+      <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="Gray"
+                 Text="{Binding FileInfo}" />
+      <Button Grid.Column="2" Content="{Binding PlayButtonText}" Click="OnPlayClick" />
+      <Button Grid.Column="3" Content="1x" Click="OnSpeed1" />
+      <Button Grid.Column="4" Content="2x" Click="OnSpeed2" />
+      <Button Grid.Column="5" Content="4x" Click="OnSpeed4" />
+      <TextBlock Grid.Column="6" VerticalAlignment="Center" Text="{Binding TimeText}" />
+      <ComboBox Grid.Column="7" Width="110" ItemsSource="{Binding ModeNames}"
+                SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" />
+      <CheckBox Grid.Column="8" Content="显示外部" IsChecked="{Binding ShowExternal}"
+                VerticalAlignment="Center" />
+      <CheckBox Grid.Column="9" Content="折叠系统" IsChecked="{Binding FoldSystem}"
+                VerticalAlignment="Center" />
+    </Grid>
+
+    <controls:TimelineControl x:Name="Timeline" DockPanel.Dock="Top" Height="64"
+                              Margin="10,0,10,4" />
+
+    <TabControl Margin="10,0,10,8">
+      <TabItem Header="拓扑">
+        <controls:TopologyView x:Name="Topology" />
+      </TabItem>
+      <TabItem Header="连接表">
+        <DataGrid x:Name="ReplayGrid" ItemsSource="{Binding Rows}"
+                  AutoGenerateColumns="False" IsReadOnly="True"
+                  GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="60" />
+            <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="105" />
+            <DataGridTextColumn Header="本地" Binding="{Binding Local}" Width="200" />
+            <DataGridTextColumn Header="远程" Binding="{Binding Remote}" Width="215" />
+            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="70" />
+            <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="150" />
+            <DataGridTextColumn Header="进程路径" Binding="{Binding ProcessPath}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+    </TabControl>
+
+    <TextBlock DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray"
+               Text="{Binding Status}" />
+  </DockPanel>
+</Window>

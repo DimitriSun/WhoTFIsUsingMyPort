@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Whotfisusingmyport.Core</RootNamespace>
+    <AssemblyName>Whotfisusingmyport.Core</AssemblyName>
+    <!-- 采集层一期为 Windows 实现（WMI），Linux 二期通过抽象接口替换；压掉平台警告 -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>

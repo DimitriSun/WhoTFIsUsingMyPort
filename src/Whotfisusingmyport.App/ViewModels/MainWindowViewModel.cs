@@ -1,0 +1,190 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using Whotfisusingmyport.App.Models;
+using Whotfisusingmyport.Core;
+using Whotfisusingmyport.Core.Collectors;
+using Whotfisusingmyport.Core.Model;
+using Whotfisusingmyport.Core.Recording;
+
+namespace Whotfisusingmyport.App.ViewModels;
+
+public sealed class MainWindowViewModel : ObservableObject
+{
+    private readonly PortCollector _collector = new();
+    private readonly ServiceMapper _services = new();
+    private readonly DispatcherTimer _timer;
+    private readonly SnapshotDiff _liveDiff = new();
+    private readonly Recorder _recorder = new();
+    private List<PortRowViewModel> _allRows = new();
+    private string? _searchText;
+    private bool _onlyListening;
+    private bool _autoRefresh = true;
+    private string _status = "就绪";
+    private string _recordingStatus = "未在录制";
+    private bool _refreshing;
+    private bool _isRecording;
+
+    public ObservableCollection<PortRowViewModel> Rows { get; } = new();
+
+    /// <summary>实时连接计数（所有刷新共用）。</summary>
+    public ConnectionCounter Counter { get; } = new();
+
+    public string? SearchText
+    {
+        get => _searchText;
+        set { if (Set(ref _searchText, value)) ApplyFilter(); }
+    }
+
+    public bool OnlyListening
+    {
+        get => _onlyListening;
+        set { if (Set(ref _onlyListening, value)) ApplyFilter(); }
+    }
+
+    public bool AutoRefresh
+    {
+        get => _autoRefresh;
+        set
+        {
+            if (Set(ref _autoRefresh, value) && _timer is not null)
+                _timer.IsEnabled = value;
+        }
+    }
+
+    public string Status
+    {
+        get => _status;
+        set => Set(ref _status, value);
+    }
+
+    public string RecordingStatus
+    {
+        get => _recordingStatus;
+        set => Set(ref _recordingStatus, value);
+    }
+
+    public bool IsRecording
+    {
+        get => _isRecording;
+        set => Set(ref _isRecording, value);
+    }
+
+    public RelayCommand RefreshCommand { get; }
+    public RelayCommand StartRecordingCommand { get; }
+    public RelayCommand StopRecordingCommand { get; }
+
+    public MainWindowViewModel()
+    {
+        RefreshCommand = new RelayCommand(async () => await RefreshAsync());
+        StartRecordingCommand = new RelayCommand(StartRecording);
+        StopRecordingCommand = new RelayCommand(StopRecording);
+        _timer = new DispatcherTimer(
+            TimeSpan.FromSeconds(1),
+            DispatcherPriority.Background,
+            async (_, _) => await RefreshAsync());
+        _timer.Start();
+        _ = RefreshAsync();
+    }
+
+    // ---------- 录制控制 ----------
+
+    public void StartRecording()
+    {
+        if (IsRecording) return;
+        var s = AppSettings.Load();
+        var dir = s.RecordingDirectory;
+        if (!Path.IsPathRooted(dir))
+            dir = Path.Combine(AppContext.BaseDirectory, dir);
+
+        _recorder.Start(new RecorderOptions
+        {
+            Directory = dir,
+            Interval = TimeSpan.FromSeconds(Math.Max(0.1, s.IntervalSeconds)),
+            KeyframeInterval = TimeSpan.FromSeconds(30),
+        });
+        IsRecording = true;
+        UpdateRecordingStatus();
+    }
+
+    public void StopRecording()
+    {
+        if (!IsRecording) return;
+        _recorder.Stop();
+        IsRecording = false;
+        RecordingStatus = $"已停止：{Path.GetFileName(_recorder.CurrentFilePath)} · 新建 {_recorder.Counter.TotalConnects} / 关闭 {_recorder.Counter.TotalCloses}";
+    }
+
+    private void UpdateRecordingStatus()
+    {
+        if (!IsRecording || _recorder.CurrentFilePath is null) return;
+        var elapsed = DateTime.Now - _recorder.StartedAt;
+        RecordingStatus = $"● 录制中 {elapsed:mm\\:ss} · {Path.GetFileName(_recorder.CurrentFilePath)} · 新建 {_recorder.Counter.TotalConnects} / 关闭 {_recorder.Counter.TotalCloses}";
+    }
+
+    // ---------- 刷新 ----------
+
+    public async Task RefreshAsync()
+    {
+        if (_refreshing) return;
+        _refreshing = true;
+        try
+        {
+            var snap = await Task.Run(() =>
+            {
+                var s = _collector.Capture();
+                _services.RefreshIfStale();
+                return s;
+            });
+
+            var diff = _liveDiff.Push(snap);
+            Counter.Tick(
+                diff.Events.Count(e => e.Ty == "connect"),
+                diff.Events.Count(e => e.Ty == "close"),
+                snap.Connections.Count);
+
+            _allRows = snap.Connections
+                .Select(c => new PortRowViewModel(
+                    c,
+                    snap.Processes.TryGetValue(c.Pid, out var p) ? p : null,
+                    _services.ForPid(c.Pid)))
+                .ToList();
+            ApplyFilter();
+
+            Status = $"更新于 {snap.CapturedAt:HH:mm:ss} · 连接 {snap.Connections.Count} · 监听 {snap.Listeners.Count} · 新建 {Counter.ConnectsPerMinute}/分 · 累计 {Counter.TotalConnects}";
+            UpdateRecordingStatus();
+        }
+        catch (Exception ex)
+        {
+            Status = $"采集失败: {ex.Message}";
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        var q = _searchText?.Trim();
+        IEnumerable<PortRowViewModel> rows = _allRows;
+
+        if (_onlyListening)
+            rows = rows.Where(r => r.State == "LISTEN");
+
+        if (!string.IsNullOrEmpty(q))
+        {
+            rows = rows.Where(r =>
+                r.LocalPort.ToString().Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Pid.ToString().Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.ProcessName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.ProcessPath.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Local.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Remote.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Services.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var filtered = rows.ToList();
+        Rows.Clear();
+        foreach (var r in filtered) Rows.Add(r);
+    }
+}

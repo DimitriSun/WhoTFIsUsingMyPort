@@ -1,0 +1,173 @@
+using System.Net;
+using Whotfisusingmyport.Core.Model;
+using Whotfisusingmyport.Core.Replay;
+
+namespace Whotfisusingmyport.Core.Topology;
+
+/// <summary>
+/// 拓扑构建：把某个时刻的状态（时间切片）聚合成箭头图。
+/// - 内部互联：本机 localhost 连接，方向 = 发起方进程 → 监听方进程，边标注端口
+/// - 外部连接：聚合成"外网"节点（可按 /24 拆分）
+/// - 聚合维度：进程路径 / 进程名 / 端口 / 远程网段
+/// </summary>
+public static class TopologyBuilder
+{
+    public static TopologyGraph Build(ReplayState state, AggregateMode mode, bool showExternal, bool foldSystem)
+    {
+        var g = new TopologyGraph();
+        var nodes = new Dictionary<string, TopoNode>();
+        var edges = new Dictionary<(string, string), TopoEdge>();
+
+        TopoNode GetNode(string id, string label, string kind)
+        {
+            if (!nodes.TryGetValue(id, out var n))
+            {
+                n = new TopoNode { Id = id, Label = label, Kind = kind };
+                nodes[id] = n;
+            }
+            return n;
+        }
+
+        void AddEdge(string from, string to, string? port = null)
+        {
+            var key = (from, to);
+            if (!edges.TryGetValue(key, out var e))
+            {
+                e = new TopoEdge { From = from, To = to };
+                edges[key] = e;
+            }
+            e.Count++;
+            if (port is not null) e.PortLabel = port;
+        }
+
+        string ProcId(int pid)
+        {
+            var p = state.Processes.TryGetValue(pid, out var d) ? d : null;
+            var name = p?.Name ?? $"PID {pid}";
+
+            if (foldSystem && IsSystemProcess(name))
+                return "sys:system";
+
+            if (mode is AggregateMode.ProcessName or AggregateMode.RemoteNet)
+                return $"name:{name}";
+
+            var path = p?.Path;
+            return string.IsNullOrEmpty(path) ? $"name:{name}" : $"path:{path}";
+        }
+
+        string ProcLabel(int pid)
+        {
+            var p = state.Processes.TryGetValue(pid, out var d) ? d : null;
+            var name = p?.Name ?? $"PID {pid}";
+            if (foldSystem && IsSystemProcess(name))
+                return "系统服务";
+            if (mode is AggregateMode.ProcessName or AggregateMode.RemoteNet)
+                return name;
+            var path = p?.Path;
+            return string.IsNullOrEmpty(path) ? name : Path.GetFileName(path);
+        }
+
+        // 监听端口 → PID 索引（按 协议+端口 取第一个）
+        var listenerByPort = new Dictionary<(string, int), int>();
+        foreach (var l in state.Listeners)
+        {
+            var k = (ProtoName(l.Protocol), l.Port);
+            if (!listenerByPort.ContainsKey(k)) listenerByPort[k] = l.Pid;
+        }
+
+        var portNodes = new Dictionary<(string, int), TopoNode>();
+
+        foreach (var c in state.Connections)
+        {
+            if (c.State == "LISTEN" || c.RemoteAddress is null) continue;
+
+            var remote = c.RemoteAddress;
+            if (IPAddress.IsLoopback(remote))
+            {
+                // 内部互联：远端端口应是本机监听者
+                if (listenerByPort.TryGetValue((ProtoName(c.Protocol), c.RemotePort ?? 0), out var lpid))
+                {
+                    g.InternalConnCount++;
+                    if (mode == AggregateMode.Port)
+                    {
+                        var key = (ProtoName(c.Protocol), c.RemotePort ?? 0);
+                        if (!portNodes.TryGetValue(key, out var pn))
+                        {
+                            pn = GetNode($"port:{key.Item1}:{key.Item2}", $"{key.Item2}", "port");
+                            portNodes[key] = pn;
+                        }
+                        pn.Weight++;
+                    }
+                    else
+                    {
+                        var from = ProcId(c.Pid);
+                        var to = ProcId(lpid);
+                        AddEdge(from, to, c.RemotePort?.ToString());
+                        GetNode(from, ProcLabel(c.Pid), "proc").Weight++;
+                        GetNode(to, ProcLabel(lpid), "proc").Weight++;
+                    }
+                }
+            }
+            else if (showExternal)
+            {
+                g.ExternalConnCount++;
+                var (extId, extLabel) = mode == AggregateMode.RemoteNet
+                    ? ExtNet(remote)
+                    : ("ext:all", "外网");
+
+                if (mode == AggregateMode.Port)
+                {
+                    var key = (ProtoName(c.Protocol), c.LocalPort);
+                    if (!portNodes.TryGetValue(key, out var pn))
+                    {
+                        pn = GetNode($"port:{key.Item1}:{key.Item2}", $"{key.Item2}", "port");
+                        portNodes[key] = pn;
+                    }
+                    pn.Weight++;
+                    AddEdge(pn.Id, extId);
+                    GetNode(extId, extLabel, "ext").Weight++;
+                }
+                else
+                {
+                    var from = ProcId(c.Pid);
+                    AddEdge(from, extId);
+                    GetNode(from, ProcLabel(c.Pid), "proc").Weight++;
+                    GetNode(extId, extLabel, "ext").Weight++;
+                }
+            }
+        }
+
+        // port 模式额外加监听节点（无连接的端口也显示）
+        if (mode == AggregateMode.Port)
+        {
+            foreach (var l in state.Listeners)
+            {
+                var key = (ProtoName(l.Protocol), l.Port);
+                if (!portNodes.ContainsKey(key))
+                    GetNode($"port:{key.Item1}:{key.Item2}", $"{key.Item2}", "port");
+            }
+        }
+
+        g.Nodes.AddRange(nodes.Values.OrderBy(n => n.Kind).ThenBy(n => n.Label));
+        g.Edges.AddRange(edges.Values.OrderByDescending(e => e.Count));
+        return g;
+    }
+
+    private static bool IsSystemProcess(string name) =>
+        name.Equals("System", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Idle", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("svchost", StringComparison.OrdinalIgnoreCase);
+
+    private static (string Id, string Label) ExtNet(IPAddress ip)
+    {
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            var b = ip.GetAddressBytes();
+            var label = $"{b[0]}.{b[1]}.{b[2]}.0/24";
+            return ($"ext:{label}", label);
+        }
+        return ($"ext:{ip}", ip.ToString());
+    }
+
+    private static string ProtoName(Protocol p) => p == Protocol.Tcp ? "tcp" : "udp";
+}

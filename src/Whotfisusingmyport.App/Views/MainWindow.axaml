@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Whotfisusingmyport.App.Views.MainWindow"
+        Title="whoTFisusingmyport — 端口可视化"
+        Width="1200" Height="760"
+        WindowStartupLocation="CenterScreen">
+
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="10,8,10,8"
+          ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
+          ColumnSpacing="10">
+      <TextBlock Grid.Column="0" Text="端口列表" VerticalAlignment="Center"
+                 FontWeight="Bold" FontSize="15" />
+      <TextBox Grid.Column="1" Watermark="搜索：端口 / PID / 进程名 / 路径 / 服务"
+               Text="{Binding SearchText}" />
+      <CheckBox Grid.Column="2" Content="只看监听" IsChecked="{Binding OnlyListening}"
+                VerticalAlignment="Center" />
+      <CheckBox Grid.Column="3" Content="自动刷新(1s)" IsChecked="{Binding AutoRefresh}"
+                VerticalAlignment="Center" />
+      <Button Grid.Column="4" Content="刷新" Command="{Binding RefreshCommand}" />
+      <Button Grid.Column="5" Content="端口侦探…" Click="OnDetectiveClick" />
+    </Grid>
+
+    <Grid DockPanel.Dock="Top" Margin="10,0,10,8"
+          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
+          ColumnSpacing="10">
+      <Button Grid.Column="0" Content="开始录制" Command="{Binding StartRecordingCommand}" />
+      <Button Grid.Column="1" Content="停止录制" Command="{Binding StopRecordingCommand}" />
+      <Button Grid.Column="2" Content="回放…" Click="OnReplayClick" />
+      <Button Grid.Column="3" Content="拓扑快照" Click="OnTopologyClick" />
+      <Button Grid.Column="4" Content="统计…" Click="OnStatsClick" />
+      <Button Grid.Column="5" Content="录制文件" Click="OnRecordingsClick" />
+      <Button Grid.Column="6" Content="设置…" Click="OnSettingsClick" />
+      <TextBlock Grid.Column="7" VerticalAlignment="Center" Foreground="Gray"
+                 Text="{Binding RecordingStatus}" />
+    </Grid>
+
+    <DataGrid x:Name="PortGrid" Margin="10,0,10,8"
+              ItemsSource="{Binding Rows}"
+              AutoGenerateColumns="False" IsReadOnly="True"
+              GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+              DoubleTapped="OnGridDoubleTapped">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="60" />
+        <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="105" />
+        <DataGridTextColumn Header="本地地址" Binding="{Binding LocalAddress}" Width="135" />
+        <DataGridTextColumn Header="本地端口" Binding="{Binding LocalPort}" Width="85" />
+        <DataGridTextColumn Header="远程地址:端口" Binding="{Binding Remote}" Width="215" />
+        <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="65" />
+        <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="135" />
+        <DataGridTextColumn Header="进程路径" Binding="{Binding ProcessPath}" Width="*" />
+        <DataGridTextColumn Header="服务" Binding="{Binding Services}" Width="150" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <TextBlock DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray"
+               Text="{Binding Status}" />
+  </DockPanel>
+</Window>

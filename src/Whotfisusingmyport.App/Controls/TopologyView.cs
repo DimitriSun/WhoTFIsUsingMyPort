@@ -18,6 +18,7 @@ public sealed class TopologyView : Control
     private TopologyGraph? _graph;
     private Dictionary<string, Vector>? _target;        // 目标布局
     private Dictionary<string, Vector> _current = new(); // 当前渲染位置（动画插值）
+    private Dictionary<string, Rect>? _targetBoxes;     // 目标布局的组框（分离后无重叠）
     private Size _layoutSize;
     private DispatcherTimer? _animTimer;
     private bool _animating;
@@ -52,7 +53,17 @@ public sealed class TopologyView : Control
         // 布局尺寸变化或首次 → 重算目标布局
         if (_target is null || _layoutSize != size)
         {
-            _target = _grouped ? ComputeGroupLayout(_graph, size) : ComputeLayout(_graph, size);
+            if (_grouped)
+            {
+                var (pos, boxes) = ComputeGroupLayout(_graph, size);
+                _target = pos;
+                _targetBoxes = boxes;
+            }
+            else
+            {
+                _target = ComputeLayout(_graph, size);
+                _targetBoxes = null;
+            }
             _layoutSize = size;
             _lastCenter = new Vector(size.Width / 2, size.Height / 2);
             foreach (var (id, pos) in _target)
@@ -64,10 +75,10 @@ public sealed class TopologyView : Control
 
         var renderPos = _current;
 
-        if (_grouped)
+        if (_grouped && _targetBoxes is not null)
         {
-            // 组框（每帧从当前节点位置计算，动画跟随）
-            foreach (var (gid, box) in ComputeGroupBoxes(renderPos, _graph))
+            // 组框用目标布局（分离后无重叠），节点动画在其内移动
+            foreach (var (gid, box) in _targetBoxes)
             {
                 var bg = new SolidColorBrush(Color.FromArgb(0x40, 0x40, 0x6A, 0x80));
                 var border = new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0x8A, 0xB0, 0xC0)), 1);
@@ -260,7 +271,7 @@ public sealed class TopologyView : Control
 
     // ---------- 分组布局（进程方框） ----------
 
-    private static Dictionary<string, Vector> ComputeGroupLayout(TopologyGraph g, Size size)
+    private static (Dictionary<string, Vector> Positions, Dictionary<string, Rect> Boxes) ComputeGroupLayout(TopologyGraph g, Size size)
     {
         var nodes = g.Nodes;
         var result = new Dictionary<string, Vector>();
@@ -337,7 +348,7 @@ public sealed class TopologyView : Control
                 result[ungrouped[i].Id] = new Vector(ux, uy + (i - (ungrouped.Count - 1) / 2.0) * 70);
         }
 
-        // 组框碰撞分离（防止方框互相重叠）
+        // 组框碰撞分离（防止方框互相重叠）：多轮扫描直到收敛，最多 3 轮 × 500 次迭代
         var boxes = ComputeGroupBoxes(result, g);
         var groupKeys = groups.Select(x => x.Key).ToList();
 
@@ -350,38 +361,72 @@ public sealed class TopologyView : Control
                 result[nd.Id] += delta;
         }
 
-        for (int iter = 0; iter < 200; iter++)
+        for (int pass = 0; pass < 3; pass++)
         {
             bool anyOverlap = false;
-            for (int i = 0; i < groupKeys.Count; i++)
+            for (int iter = 0; iter < 500; iter++)
             {
-                for (int j = i + 1; j < groupKeys.Count; j++)
+                anyOverlap = false;
+                for (int i = 0; i < groupKeys.Count; i++)
                 {
-                    var a = groupKeys[i];
-                    var b = groupKeys[j];
-                    var ra = boxes[a];
-                    var rb = boxes[b];
-                    double overlapX = Math.Min(ra.Right, rb.Right) - Math.Max(ra.Left, rb.Left);
-                    double overlapY = Math.Min(ra.Bottom, rb.Bottom) - Math.Max(ra.Top, rb.Top);
-                    if (overlapX <= 0 || overlapY <= 0) continue;
-                    anyOverlap = true;
-                    Vector dir;
-                    double push;
-                    if (overlapX < overlapY)
+                    for (int j = i + 1; j < groupKeys.Count; j++)
                     {
-                        dir = ra.Center.X < rb.Center.X ? new Vector(-1, 0) : new Vector(1, 0);
-                        push = overlapX / 2 + 2;
+                        var a = groupKeys[i];
+                        var b = groupKeys[j];
+                        var ra = boxes[a];
+                        var rb = boxes[b];
+
+                        // 包含检测：小框完全在大框内 → 沿最近边完全推出
+                        bool aContainsB = ra.Left <= rb.Left && ra.Right >= rb.Right && ra.Top <= rb.Top && ra.Bottom >= rb.Bottom;
+                        bool bContainsA = rb.Left <= ra.Left && rb.Right >= ra.Right && rb.Top <= ra.Top && rb.Bottom >= ra.Bottom;
+                        if (aContainsB || bContainsA)
+                        {
+                            anyOverlap = true;
+                            var inner = aContainsB ? b : a;
+                            var outer = aContainsB ? a : b;
+                            var ir = aContainsB ? rb : ra;
+                            var or = aContainsB ? ra : rb;
+                            // 选最近边，把小框完全推到该边外侧（加 10px 间隙）
+                            double dLeft = ir.Center.X - or.Left;
+                            double dRight = or.Right - ir.Center.X;
+                            double dTop = ir.Center.Y - or.Top;
+                            double dBottom = or.Bottom - ir.Center.Y;
+                            double minD = Math.Min(Math.Min(dLeft, dRight), Math.Min(dTop, dBottom));
+                            Vector innerDir;
+                            double innerPush;
+                            if (minD == dLeft) { innerDir = new Vector(-1, 0); innerPush = dLeft + ir.Width / 2 + 10; }
+                            else if (minD == dRight) { innerDir = new Vector(1, 0); innerPush = dRight + ir.Width / 2 + 10; }
+                            else if (minD == dTop) { innerDir = new Vector(0, -1); innerPush = dTop + ir.Height / 2 + 10; }
+                            else { innerDir = new Vector(0, 1); innerPush = dBottom + ir.Height / 2 + 10; }
+                            ShiftGroup(inner, innerDir * innerPush);
+                            continue;
+                        }
+
+                        double overlapX = Math.Min(ra.Right, rb.Right) - Math.Max(ra.Left, rb.Left);
+                        double overlapY = Math.Min(ra.Bottom, rb.Bottom) - Math.Max(ra.Top, rb.Top);
+                        if (overlapX <= 0 || overlapY <= 0) continue;
+                        anyOverlap = true;
+                        Vector dir;
+                        double push;
+                        if (overlapX < overlapY)
+                        {
+                            dir = ra.Center.X < rb.Center.X ? new Vector(-1, 0) : new Vector(1, 0);
+                            push = overlapX / 2 + 2;
+                        }
+                        else
+                        {
+                            dir = ra.Center.Y < rb.Center.Y ? new Vector(0, -1) : new Vector(0, 1);
+                            push = overlapY / 2 + 2;
+                        }
+                        ShiftGroup(a, -dir * push);
+                        ShiftGroup(b, dir * push);
                     }
-                    else
-                    {
-                        dir = ra.Center.Y < rb.Center.Y ? new Vector(0, -1) : new Vector(0, 1);
-                        push = overlapY / 2 + 2;
-                    }
-                    ShiftGroup(a, -dir * push);
-                    ShiftGroup(b, dir * push);
                 }
+                if (!anyOverlap) break;
             }
             if (!anyOverlap) break;
+            // 若仍有重叠：扩大间距重试（第二轮用更大的分离步长）
+            // ShiftGroup 已移动；直接用当前 boxes 重扫（步长已够，重扫即可）
         }
 
         // 全部内容（含组框 padding）scale-to-fit
@@ -400,7 +445,10 @@ public sealed class TopologyView : Control
         var scaled = new Dictionary<string, Vector>();
         foreach (var (id, p) in result)
             scaled[id] = new Vector(p.X * scale + offsetX, p.Y * scale + offsetY);
-        return scaled;
+        var scaledBoxes = new Dictionary<string, Rect>();
+        foreach (var (k, b) in boxes)
+            scaledBoxes[k] = new Rect(b.X * scale + offsetX, b.Y * scale + offsetY, b.Width * scale, b.Height * scale);
+        return (scaled, scaledBoxes);
     }
 
     /// <summary>按当前节点位置计算每个组的方框（每帧调用，动画跟随）。</summary>

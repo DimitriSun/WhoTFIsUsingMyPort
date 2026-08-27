@@ -112,7 +112,8 @@ public sealed class TopologyView : Control
 
         // 节点
         double r = NodeRadius(_graph.Nodes.Count) * (_grouped ? 0.6 : 1.0);
-        bool drawNodeLabels = !_grouped || _graph.Nodes.Count <= 40; // 分组模式节点过多时省略文字
+        // 分组模式网格间距固定(36px)，端口号文字放得下；仅极端海量节点时才省略
+        bool drawNodeLabels = _graph.Nodes.Count <= 120;
         foreach (var n in _graph.Nodes)
         {
             if (!renderPos.TryGetValue(n.Id, out var v)) continue;
@@ -364,8 +365,6 @@ public sealed class TopologyView : Control
             for (int i = 0; i < ungrouped.Count; i++)
                 result[ungrouped[i].Id] = new Vector(ux, uy + (i - (ungrouped.Count - 1) / 2.0) * 70);
         }
-
-        // 组框碰撞分离（防止方框互相重叠）：多轮扫描直到收敛，最多 3 轮 × 500 次迭代
         var boxes = ComputeGroupBoxes(result, g);
         var groupKeys = groups.Select(x => x.Key).ToList();
 
@@ -444,6 +443,38 @@ public sealed class TopologyView : Control
             if (!anyOverlap) break;
             // 若仍有重叠：扩大间距重试（第二轮用更大的分离步长）
             // ShiftGroup 已移动；直接用当前 boxes 重扫（步长已够，重扫即可）
+        }
+
+        // 外网等无组节点与组框分离（沿最近边推出框外）
+        if (ungrouped.Count > 0)
+        {
+            for (int iter = 0; iter < 100; iter++)
+            {
+                bool any = false;
+                foreach (var nd in ungrouped)
+                {
+                    var p = result[nd.Id];
+                    foreach (var box in boxes.Values)
+                    {
+                        if (p.X <= box.Left - 24 || p.X >= box.Right + 24 || p.Y <= box.Top - 24 || p.Y >= box.Bottom + 24)
+                            continue;
+                        any = true;
+                        double dLeft = p.X - box.Left;
+                        double dRight = box.Right - p.X;
+                        double dTop = p.Y - box.Top;
+                        double dBottom = box.Bottom - p.Y;
+                        double minD = Math.Min(Math.Min(dLeft, dRight), Math.Min(dTop, dBottom));
+                        Vector dir;
+                        if (minD == dLeft) dir = new Vector(-1, 0);
+                        else if (minD == dRight) dir = new Vector(1, 0);
+                        else if (minD == dTop) dir = new Vector(0, -1);
+                        else dir = new Vector(0, 1);
+                        result[nd.Id] += dir * (minD + 24);
+                        p = result[nd.Id];
+                    }
+                }
+                if (!any) break;
+            }
         }
 
         // 全部内容（含组框 padding）scale-to-fit

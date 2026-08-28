@@ -55,7 +55,7 @@ public sealed class Localization : INotifyPropertyChanged
         ["topology_snapshot"] = ("拓扑快照", "Topology Snapshot"),
         ["stats"] = ("统计…", "Stats…"),
         ["recordings"] = ("录制文件", "Recordings"),
-        ["settings"] = ("设置…", "Settings…"),
+        ["settings"] = ("设置", "Setting"),
 
         // 表头
         ["col_protocol"] = ("协议", "Protocol"),

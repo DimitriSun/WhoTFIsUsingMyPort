@@ -42,7 +42,7 @@ public sealed class TopologyView : Control
         var size = Bounds.Size;
         if (_graph is null || size.Width < 60 || size.Height < 60)
         {
-            var hint = new FormattedText("（无数据）", CultureInfo.CurrentUICulture,
+            var hint = new FormattedText(Localization.Instance.Get("topo_no_data"), CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, Typeface.Default, 14, Brushes.Gray);
             context.DrawText(hint, new Point(20, 20));
             return;

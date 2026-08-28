@@ -2,12 +2,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         x:Class="Whotfisusingmyport.App.Views.StatsWindow"
-        Title="统计"
+        Title="{Binding L10n.StatsTitle}"
         Width="1100" Height="720"
         WindowStartupLocation="CenterOwner">
 
   <TabControl Margin="10">
-    <TabItem Header="实时统计">
+    <TabItem Header="{Binding L10n.StatsLive}">
       <Grid RowDefinitions="Auto,*,*" Margin="8" RowSpacing="8">
         <TextBlock Text="{Binding LiveSummary}" Foreground="Gray" />
         <lvc:CartesianChart x:Name="TopChart" Grid.Row="1" LegendPosition="Bottom" />
@@ -15,14 +15,14 @@
       </Grid>
     </TabItem>
 
-    <TabItem Header="录制统计">
+    <TabItem Header="{Binding L10n.StatsRecording}">
       <DockPanel Margin="8">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*"
               ColumnSpacing="10">
-          <Button Grid.Column="0" Content="打开录制文件…" Click="OnOpenClick" />
-          <Button Grid.Column="1" Content="导出事件 CSV" Click="OnExportCsvClick" />
-          <Button Grid.Column="2" Content="导出 JSON" Click="OnExportJsonClick" />
-          <Button Grid.Column="3" Content="导出实时 CSV" Click="OnExportLiveClick" />
+          <Button Grid.Column="0" Content="{Binding L10n.StatsOpen}" Click="OnOpenClick" />
+          <Button Grid.Column="1" Content="{Binding L10n.StatsExportCsv}" Click="OnExportCsvClick" />
+          <Button Grid.Column="2" Content="{Binding L10n.StatsExportJson}" Click="OnExportJsonClick" />
+          <Button Grid.Column="3" Content="{Binding L10n.StatsExportLive}" Click="OnExportLiveClick" />
           <ComboBox Grid.Column="4" Width="110" ItemsSource="{Binding DimensionNames}"
                     SelectedIndex="{Binding DimensionIndex, Mode=TwoWay}" />
           <TextBlock Grid.Column="5" VerticalAlignment="Center" Foreground="Gray"
@@ -32,7 +32,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*"
                 ColumnSpacing="10" Margin="0,0,0,4">
-            <TextBlock Text="连接数聚合" FontWeight="Bold" Foreground="LightGray"
+            <TextBlock Text="{Binding L10n.StatsAggTitle}" FontWeight="Bold" Foreground="LightGray"
                        VerticalAlignment="Center" />
             <ComboBox Grid.Column="1" Width="110" ItemsSource="{Binding DimensionNames}"
                       SelectedIndex="{Binding DimensionIndex, Mode=TwoWay}" />
@@ -43,8 +43,8 @@
                     GridLinesVisibility="Horizontal" HeadersVisibility="Column">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{Binding Col1Header}" Binding="{Binding Primary}" Width="Auto" />
-              <DataGridTextColumn Header="连接数" Binding="{Binding ConnCount}" Width="Auto" />
-              <DataGridTextColumn Header="监听端口" Binding="{Binding ListenCount}" Width="Auto" />
+              <DataGridTextColumn Header="{Binding L10n.ColConnCount}" Binding="{Binding ConnCount}" Width="Auto" />
+              <DataGridTextColumn Header="{Binding L10n.ColListenCount}" Binding="{Binding ListenCount}" Width="Auto" />
               <DataGridTextColumn Header="{Binding Col2Header}" Binding="{Binding Secondary}" Width="*" />
             </DataGrid.Columns>
           </DataGrid>

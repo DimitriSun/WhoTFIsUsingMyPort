@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Whotfisusingmyport.App.Views.MainWindow"
-        Title="WhoTFIsUsingMyPort — 端口可视化"
+        Title="{Binding L10n.MainTitle}"
         Width="1200" Height="760"
         WindowStartupLocation="CenterScreen">
 
@@ -9,28 +9,28 @@
     <Grid DockPanel.Dock="Top" Margin="10,8,10,8"
           ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
           ColumnSpacing="10">
-      <TextBlock Grid.Column="0" Text="端口列表" VerticalAlignment="Center"
+      <TextBlock Grid.Column="0" Text="{Binding L10n.PortList}" VerticalAlignment="Center"
                  FontWeight="Bold" FontSize="15" />
-      <TextBox Grid.Column="1" Watermark="搜索：端口 / PID / 进程名 / 路径 / 服务"
+      <TextBox Grid.Column="1" Watermark="{Binding L10n.SearchWatermark}"
                Text="{Binding SearchText}" />
-      <CheckBox Grid.Column="2" Content="只看监听" IsChecked="{Binding OnlyListening}"
+      <CheckBox Grid.Column="2" Content="{Binding L10n.OnlyListening}" IsChecked="{Binding OnlyListening}"
                 VerticalAlignment="Center" />
-      <CheckBox Grid.Column="3" Content="自动刷新(1s)" IsChecked="{Binding AutoRefresh}"
+      <CheckBox Grid.Column="3" Content="{Binding L10n.AutoRefresh}" IsChecked="{Binding AutoRefresh}"
                 VerticalAlignment="Center" />
-      <Button Grid.Column="4" Content="刷新" Command="{Binding RefreshCommand}" />
-      <Button Grid.Column="5" Content="端口侦探…" Click="OnDetectiveClick" />
+      <Button Grid.Column="4" Content="{Binding L10n.Refresh}" Command="{Binding RefreshCommand}" />
+      <Button Grid.Column="5" Content="{Binding L10n.Detective}" Click="OnDetectiveClick" />
     </Grid>
 
     <Grid DockPanel.Dock="Top" Margin="10,0,10,8"
           ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
           ColumnSpacing="10">
-      <Button Grid.Column="0" Content="开始录制" Command="{Binding StartRecordingCommand}" />
-      <Button Grid.Column="1" Content="停止录制" Command="{Binding StopRecordingCommand}" />
-      <Button Grid.Column="2" Content="回放…" Click="OnReplayClick" />
-      <Button Grid.Column="3" Content="拓扑快照" Click="OnTopologyClick" />
-      <Button Grid.Column="4" Content="统计…" Click="OnStatsClick" />
-      <Button Grid.Column="5" Content="录制文件" Click="OnRecordingsClick" />
-      <Button Grid.Column="6" Content="设置…" Click="OnSettingsClick" />
+      <Button Grid.Column="0" Content="{Binding L10n.StartRecording}" Command="{Binding StartRecordingCommand}" />
+      <Button Grid.Column="1" Content="{Binding L10n.StopRecording}" Command="{Binding StopRecordingCommand}" />
+      <Button Grid.Column="2" Content="{Binding L10n.Replay}" Click="OnReplayClick" />
+      <Button Grid.Column="3" Content="{Binding L10n.TopologySnapshot}" Click="OnTopologyClick" />
+      <Button Grid.Column="4" Content="{Binding L10n.Stats}" Click="OnStatsClick" />
+      <Button Grid.Column="5" Content="{Binding L10n.Recordings}" Click="OnRecordingsClick" />
+      <Button Grid.Column="6" Content="{Binding L10n.Settings}" Click="OnSettingsClick" />
       <TextBlock Grid.Column="7" VerticalAlignment="Center" Foreground="Gray"
                  Text="{Binding RecordingStatus}" />
     </Grid>
@@ -45,15 +45,15 @@
               GridLinesVisibility="Horizontal" HeadersVisibility="Column"
               DoubleTapped="OnGridDoubleTapped">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="Auto" />
-        <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="Auto" />
-        <DataGridTextColumn Header="本地地址" Binding="{Binding LocalAddress}" Width="Auto" />
-        <DataGridTextColumn Header="本地端口" Binding="{Binding LocalPort}" Width="Auto" />
-        <DataGridTextColumn Header="远程地址:端口" Binding="{Binding Remote}" Width="Auto" />
-        <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="Auto" />
-        <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="Auto" />
-        <DataGridTextColumn Header="进程路径" Binding="{Binding ProcessPath}" Width="*" />
-        <DataGridTextColumn Header="服务" Binding="{Binding Services}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColProtocol}" Binding="{Binding Protocol}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColState}" Binding="{Binding State}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColLocalAddr}" Binding="{Binding LocalAddress}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColLocalPort}" Binding="{Binding LocalPort}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColRemote}" Binding="{Binding Remote}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColPid}" Binding="{Binding Pid}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColProcess}" Binding="{Binding ProcessName}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColPath}" Binding="{Binding ProcessPath}" Width="*" />
+        <DataGridTextColumn Header="{Binding L10n.ColService}" Binding="{Binding Services}" Width="Auto" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

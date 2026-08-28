@@ -15,15 +15,28 @@ public sealed class ReplayWindowViewModel : ObservableObject
     private double _position;
     private bool _isPlaying;
     private int _speed = 1;
-    private string _fileInfo = "未打开录制文件";
+    private string _fileInfo = Localization.Instance.Get("replay_no_file");
     private string _timeText = "00:00 / 00:00";
-    private string _status = "打开一个录制文件开始回放";
-    private string _playButtonText = "▶ 播放";
+    private string _status = Localization.Instance.Get("replay_open_hint");
+    private string _playButtonText = Localization.Instance.Get("replay_play");
     private DateTime _startTime = DateTime.Now;
     private AggregateMode _mode = AggregateMode.ProcessPath;
     private bool _showExternal = true;
     private bool _foldSystem = true;
     private IReadOnlyList<TimelineMarker> _markers = Array.Empty<TimelineMarker>();
+    private IReadOnlyList<string> _modeNames = BuildModeNames();
+
+    private static IReadOnlyList<string> BuildModeNames() =>
+        new[]
+        {
+            Localization.Instance.Get("mode_proc_path"),
+            Localization.Instance.Get("mode_proc_name"),
+            Localization.Instance.Get("mode_port"),
+            Localization.Instance.Get("mode_port_proc"),
+            Localization.Instance.Get("mode_remote_net"),
+        };
+
+    private string T(string key) => Localization.Instance.Get(key);
 
     public ObservableCollection<PortRowViewModel> Rows { get; } = new();
     public TopologyGraph? Graph { get; private set; }
@@ -62,8 +75,11 @@ public sealed class ReplayWindowViewModel : ObservableObject
         set { if (Set(ref _foldSystem, value)) RefreshView(); }
     }
 
-    public IReadOnlyList<string> ModeNames { get; } =
-        new[] { "按进程路径", "按进程名", "按端口", "按端口（带进程名）", "按远程网段" };
+    public IReadOnlyList<string> ModeNames
+    {
+        get => _modeNames;
+        private set { _modeNames = value; OnPropertyChanged(); }
+    }
 
     public int ModeIndex
     {
@@ -77,6 +93,15 @@ public sealed class ReplayWindowViewModel : ObservableObject
             TimeSpan.FromMilliseconds(250),
             DispatcherPriority.Background,
             (_, _) => PlayTick());
+
+        // 语言切换：重建模式名、刷新状态文本
+        Localization.Instance.LanguageChanged += () =>
+        {
+            ModeNames = BuildModeNames();
+            PlayButtonText = T(IsPlaying ? "replay_pause" : "replay_play");
+            if (_engine is null) Status = T("replay_open_hint");
+            else RefreshView();
+        };
     }
 
     public void LoadFile(string path)
@@ -89,16 +114,16 @@ public sealed class ReplayWindowViewModel : ObservableObject
             StartTime = _engine.StartTime;
             Markers = _engine.Markers.ToList();
             Position = 0;
-            FileInfo = $"{Path.GetFileName(path)} · 事件 {file.Events.Count} · 关键帧 {file.Keyframes.Count}";
+            FileInfo = string.Format(T("replay_file_info"), Path.GetFileName(path), file.Events.Count, file.Keyframes.Count);
             _playTimer.Stop();
             IsPlaying = false;
-            PlayButtonText = "▶ 播放";
-            Status = $"已加载 {Path.GetFileName(path)}";
+            PlayButtonText = T("replay_play");
+            Status = string.Format(T("replay_loaded"), Path.GetFileName(path));
             RefreshView();
         }
         catch (Exception ex)
         {
-            Status = $"加载失败: {ex.Message}";
+            Status = string.Format(T("replay_load_failed"), ex.Message);
         }
     }
 
@@ -109,21 +134,21 @@ public sealed class ReplayWindowViewModel : ObservableObject
         {
             _playTimer.Stop();
             IsPlaying = false;
-            PlayButtonText = "▶ 播放";
+            PlayButtonText = T("replay_play");
         }
         else
         {
             if (Position >= Duration) Position = 0;
             _playTimer.Start();
             IsPlaying = true;
-            PlayButtonText = "⏸ 暂停";
+            PlayButtonText = T("replay_pause");
         }
     }
 
     public void SetSpeed(int speed)
     {
         Speed = speed;
-        Status = $"速度 {speed}x";
+        Status = string.Format(T("replay_speed"), speed);
     }
 
     public void Seek(double seconds)
@@ -141,7 +166,7 @@ public sealed class ReplayWindowViewModel : ObservableObject
             Position = Duration;
             _playTimer.Stop();
             IsPlaying = false;
-            PlayButtonText = "▶ 播放";
+            PlayButtonText = T("replay_play");
         }
         RefreshView();
     }
@@ -162,6 +187,11 @@ public sealed class ReplayWindowViewModel : ObservableObject
                 Array.Empty<string>()));
 
         TimeText = $"{TimeSpan.FromSeconds(Position):mm\\:ss} / {TimeSpan.FromSeconds(Duration):mm\\:ss}";
-        Status = $"时刻 {t:HH:mm:ss} · 连接 {state.Connections.Count} · 监听 {state.Listeners.Count} · 节点 {Graph.Nodes.Count} · 边 {Graph.Edges.Count}";
+        Status = string.Format(T("replay_status"),
+            t.ToString("HH:mm:ss"),
+            state.Connections.Count,
+            state.Listeners.Count,
+            Graph.Nodes.Count,
+            Graph.Edges.Count);
     }
 }

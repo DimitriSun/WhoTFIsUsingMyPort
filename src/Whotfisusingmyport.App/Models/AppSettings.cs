@@ -8,6 +8,9 @@ public sealed class AppSettings
     public string RecordingDirectory { get; set; } = "recordings";
     public double IntervalSeconds { get; set; } = 1.0;
 
+    /// <summary>界面语言："zh" 或 "en"。</summary>
+    public string Language { get; set; } = "zh";
+
     private static string SettingsPath => Path.Combine(AppContext.BaseDirectory, "settings.json");
 
     public static AppSettings Load()

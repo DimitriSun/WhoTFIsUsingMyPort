@@ -1,16 +1,16 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Whotfisusingmyport.App.Views.PortDetectiveWindow"
-        Title="端口侦探"
+        Title="{Binding L10n.DetectiveTitle}"
         Width="760" Height="560"
         WindowStartupLocation="CenterOwner">
 
   <DockPanel>
     <Grid DockPanel.Dock="Top" Margin="10,8,10,8"
           ColumnDefinitions="*,Auto" ColumnSpacing="10">
-      <TextBox Grid.Column="0" Watermark="输入端口号 (0-65535)"
+      <TextBox Grid.Column="0" Watermark="{Binding L10n.DetectiveWatermark}"
                Text="{Binding PortInput}" />
-      <Button Grid.Column="1" Content="查询" Command="{Binding QueryCommand}" />
+      <Button Grid.Column="1" Content="{Binding L10n.DetectiveQuery}" Command="{Binding QueryCommand}" />
     </Grid>
 
     <TextBox Margin="10,0,10,10"

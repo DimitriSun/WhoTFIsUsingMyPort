@@ -9,11 +9,24 @@ public sealed class TopologyWindowViewModel : ObservableObject
 {
     private readonly PortCollector _collector = new();
     private TopologyGraph? _graph;
-    private string _status = "就绪";
+    private string _status = Localization.Instance.Get("status_ready");
     private AggregateMode _mode = AggregateMode.ProcessPath;
     private bool _showExternal = true;
     private bool _foldSystem = true;
     private bool _capturing;
+    private IReadOnlyList<string> _modeNames = BuildModeNames();
+
+    private static IReadOnlyList<string> BuildModeNames() =>
+        new[]
+        {
+            Localization.Instance.Get("mode_proc_path"),
+            Localization.Instance.Get("mode_proc_name"),
+            Localization.Instance.Get("mode_port"),
+            Localization.Instance.Get("mode_port_proc"),
+            Localization.Instance.Get("mode_remote_net"),
+        };
+
+    private string T(string key) => Localization.Instance.Get(key);
 
     public TopologyGraph? Graph
     {
@@ -45,8 +58,11 @@ public sealed class TopologyWindowViewModel : ObservableObject
         set { if (Set(ref _foldSystem, value)) _ = CaptureAsync(); }
     }
 
-    public IReadOnlyList<string> ModeNames { get; } =
-        new[] { "按进程路径", "按进程名", "按端口", "按端口（带进程名）", "按远程网段" };
+    public IReadOnlyList<string> ModeNames
+    {
+        get => _modeNames;
+        private set { _modeNames = value; OnPropertyChanged(); }
+    }
 
     public int ModeIndex
     {
@@ -60,6 +76,12 @@ public sealed class TopologyWindowViewModel : ObservableObject
     {
         RefreshCommand = new RelayCommand(async () => await CaptureAsync());
         _ = CaptureAsync();
+
+        Localization.Instance.LanguageChanged += () =>
+        {
+            ModeNames = BuildModeNames();
+            if (!_capturing && Graph is null) Status = T("status_ready");
+        };
     }
 
     public async Task CaptureAsync()
@@ -68,7 +90,7 @@ public sealed class TopologyWindowViewModel : ObservableObject
         _capturing = true;
         try
         {
-            Status = "采集中…";
+            Status = T("topo_capturing");
             var snap = await Task.Run(() => _collector.Capture());
             var state = new ReplayState { Ts = snap.CapturedAt };
             state.Connections.AddRange(snap.Connections);
@@ -76,11 +98,16 @@ public sealed class TopologyWindowViewModel : ObservableObject
             foreach (var (k, v) in snap.Processes) state.Processes[k] = v;
 
             Graph = TopologyBuilder.Build(state, Mode, ShowExternal, FoldSystem);
-            Status = $"快照 {snap.CapturedAt:HH:mm:ss} · 连接 {snap.Connections.Count} · 监听 {snap.Listeners.Count} · 节点 {Graph.Nodes.Count} · 边 {Graph.Edges.Count}";
+            Status = string.Format(T("topo_status"),
+                snap.CapturedAt.ToString("HH:mm:ss"),
+                snap.Connections.Count,
+                snap.Listeners.Count,
+                Graph.Nodes.Count,
+                Graph.Edges.Count);
         }
         catch (Exception ex)
         {
-            Status = $"快照失败: {ex.Message}";
+            Status = string.Format(T("topo_failed"), ex.Message);
         }
         finally
         {

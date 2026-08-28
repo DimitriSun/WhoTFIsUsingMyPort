@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:Whotfisusingmyport.App.Controls"
         x:Class="Whotfisusingmyport.App.Views.ReplayWindow"
-        Title="录制回放"
+        Title="{Binding L10n.ReplayTitle}"
         Width="1200" Height="780"
         WindowStartupLocation="CenterOwner">
 
@@ -10,7 +10,7 @@
     <Grid DockPanel.Dock="Top" Margin="10,8,10,8"
           ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
           ColumnSpacing="10">
-      <Button Grid.Column="0" Content="打开录制文件…" Click="OnOpenClick" />
+      <Button Grid.Column="0" Content="{Binding L10n.ReplayOpen}" Click="OnOpenClick" />
       <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="Gray"
                  Text="{Binding FileInfo}" />
       <Button Grid.Column="2" Content="{Binding PlayButtonText}" Click="OnPlayClick" />
@@ -20,9 +20,9 @@
       <TextBlock Grid.Column="6" VerticalAlignment="Center" Text="{Binding TimeText}" />
       <ComboBox Grid.Column="7" Width="110" ItemsSource="{Binding ModeNames}"
                 SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" />
-      <CheckBox Grid.Column="8" Content="显示外部" IsChecked="{Binding ShowExternal}"
+      <CheckBox Grid.Column="8" Content="{Binding L10n.ReplayShowExt}" IsChecked="{Binding ShowExternal}"
                 VerticalAlignment="Center" />
-      <CheckBox Grid.Column="9" Content="折叠系统" IsChecked="{Binding FoldSystem}"
+      <CheckBox Grid.Column="9" Content="{Binding L10n.ReplayFoldSys}" IsChecked="{Binding FoldSystem}"
                 VerticalAlignment="Center" />
     </Grid>
 
@@ -33,22 +33,22 @@
                Text="{Binding Status}" />
 
     <TabControl Margin="10,0,10,8">
-      <TabItem Header="拓扑">
+      <TabItem Header="{Binding L10n.ReplayTabTopo}">
         <controls:TopologyView x:Name="Topology" />
       </TabItem>
-      <TabItem Header="连接表">
+      <TabItem Header="{Binding L10n.ReplayTabConns}">
         <DataGrid x:Name="ReplayGrid" ItemsSource="{Binding Rows}"
                   AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserResizeColumns="True" CanUserSortColumns="True"
                   GridLinesVisibility="Horizontal" HeadersVisibility="Column">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="Auto" />
-            <DataGridTextColumn Header="状态" Binding="{Binding State}" Width="Auto" />
-            <DataGridTextColumn Header="本地" Binding="{Binding Local}" Width="Auto" />
-            <DataGridTextColumn Header="远程" Binding="{Binding Remote}" Width="Auto" />
-            <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="Auto" />
-            <DataGridTextColumn Header="进程名" Binding="{Binding ProcessName}" Width="Auto" />
-            <DataGridTextColumn Header="进程路径" Binding="{Binding ProcessPath}" Width="*" />
+            <DataGridTextColumn Header="{Binding L10n.ColProtocol}" Binding="{Binding Protocol}" Width="Auto" />
+            <DataGridTextColumn Header="{Binding L10n.ColState}" Binding="{Binding State}" Width="Auto" />
+            <DataGridTextColumn Header="{Binding L10n.ColLocalAddr}" Binding="{Binding Local}" Width="Auto" />
+            <DataGridTextColumn Header="{Binding L10n.ColRemote}" Binding="{Binding Remote}" Width="Auto" />
+            <DataGridTextColumn Header="{Binding L10n.ColPid}" Binding="{Binding Pid}" Width="Auto" />
+            <DataGridTextColumn Header="{Binding L10n.ColProcess}" Binding="{Binding ProcessName}" Width="Auto" />
+            <DataGridTextColumn Header="{Binding L10n.ColPath}" Binding="{Binding ProcessPath}" Width="*" />
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>

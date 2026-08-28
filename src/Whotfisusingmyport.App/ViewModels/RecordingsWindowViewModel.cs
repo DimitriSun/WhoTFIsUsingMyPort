@@ -41,14 +41,22 @@ public sealed class RecordingsWindowViewModel : ObservableObject
     {
         RefreshCommand = new RelayCommand(Refresh);
         Refresh();
+
+        Localization.Instance.LanguageChanged += () =>
+        {
+            if (Directory.Exists(_lastDir)) DirText = string.Format(Localization.Instance.Get("recs_dir_text"), _lastDir);
+        };
     }
+
+    private string _lastDir = "";
 
     public void Refresh()
     {
         var s = AppSettings.Load();
         var dir = s.RecordingDirectory;
         if (!Path.IsPathRooted(dir)) dir = Path.Combine(AppContext.BaseDirectory, dir);
-        DirText = $"录制目录: {dir}";
+        _lastDir = dir;
+        DirText = string.Format(Localization.Instance.Get("recs_dir_text"), dir);
 
         Items.Clear();
         if (Directory.Exists(dir))

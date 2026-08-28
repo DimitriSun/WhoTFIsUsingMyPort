@@ -19,8 +19,8 @@ public sealed class MainWindowViewModel : ObservableObject
     private string? _searchText;
     private bool _onlyListening;
     private bool _autoRefresh = true;
-    private string _status = "就绪";
-    private string _recordingStatus = "未在录制";
+    private string _status = Localization.Instance.Get("status_ready");
+    private string _recordingStatus = Localization.Instance.Get("status_not_recording");
     private bool _refreshing;
     private bool _isRecording;
 
@@ -88,6 +88,12 @@ public sealed class MainWindowViewModel : ObservableObject
             async (_, _) => await RefreshAsync());
         _timer.Start();
         _ = RefreshAsync();
+
+        Localization.Instance.LanguageChanged += () =>
+        {
+            if (IsRecording) UpdateRecordingStatus();
+            else RecordingStatus = L10n.StatusNotRecording;
+        };
     }
 
     // ---------- 录制控制 ----------
@@ -115,14 +121,21 @@ public sealed class MainWindowViewModel : ObservableObject
         if (!IsRecording) return;
         _recorder.Stop();
         IsRecording = false;
-        RecordingStatus = $"已停止：{Path.GetFileName(_recorder.CurrentFilePath)} · 新建 {_recorder.Counter.TotalConnects} / 关闭 {_recorder.Counter.TotalCloses}";
+        RecordingStatus = string.Format(L10n.StatusStopped,
+            Path.GetFileName(_recorder.CurrentFilePath),
+            _recorder.Counter.TotalConnects,
+            _recorder.Counter.TotalCloses);
     }
 
     private void UpdateRecordingStatus()
     {
         if (!IsRecording || _recorder.CurrentFilePath is null) return;
         var elapsed = DateTime.Now - _recorder.StartedAt;
-        RecordingStatus = $"● 录制中 {elapsed:mm\\:ss} · {Path.GetFileName(_recorder.CurrentFilePath)} · 新建 {_recorder.Counter.TotalConnects} / 关闭 {_recorder.Counter.TotalCloses}";
+        RecordingStatus = string.Format(L10n.StatusRecording,
+            elapsed.ToString(@"mm\:ss"),
+            Path.GetFileName(_recorder.CurrentFilePath),
+            _recorder.Counter.TotalConnects,
+            _recorder.Counter.TotalCloses);
     }
 
     // ---------- 刷新 ----------
@@ -154,12 +167,17 @@ public sealed class MainWindowViewModel : ObservableObject
                 .ToList();
             ApplyFilter();
 
-            Status = $"更新于 {snap.CapturedAt:HH:mm:ss} · 连接 {snap.Connections.Count} · 监听 {snap.Listeners.Count} · 新建 {Counter.ConnectsPerMinute}/分 · 累计 {Counter.TotalConnects}";
+            Status = string.Format(L10n.StatusUpdated,
+                snap.CapturedAt.ToString("HH:mm:ss"),
+                snap.Connections.Count,
+                snap.Listeners.Count,
+                Counter.ConnectsPerMinute,
+                Counter.TotalConnects);
             UpdateRecordingStatus();
         }
         catch (Exception ex)
         {
-            Status = $"采集失败: {ex.Message}";
+            Status = string.Format(L10n.StatusCaptureFailed, ex.Message);
         }
         finally
         {

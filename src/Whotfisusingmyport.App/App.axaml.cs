@@ -14,6 +14,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // 启动时应用已保存的界面语言
+            var settings = Models.AppSettings.Load();
+            Localization.Instance.Language = settings.Language == "en" ? UiLanguage.En : UiLanguage.ZhCn;
+
             // MainWindow 自己创建 ViewModel（含滚动保持等 UI 逻辑）
             desktop.MainWindow = new MainWindow();
         }

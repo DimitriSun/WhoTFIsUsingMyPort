@@ -1,26 +1,31 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Whotfisusingmyport.App.Views.SettingsWindow"
-        Title="设置"
-        Width="520" Height="280"
+        Title="{Binding L10n.SettingsTitle}"
+        Width="520" Height="440"
         WindowStartupLocation="CenterOwner">
 
   <StackPanel Margin="16" Spacing="12">
-    <TextBlock Text="录制目录" FontWeight="Bold" />
+    <TextBlock Text="{Binding L10n.SettingsDir}" FontWeight="Bold" />
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
       <TextBox Grid.Column="0" Text="{Binding RecordingDirectory}" />
-      <Button Grid.Column="1" Content="浏览…" Click="OnBrowseClick" />
+      <Button Grid.Column="1" Content="{Binding L10n.SettingsBrowse}" Click="OnBrowseClick" />
     </Grid>
 
-    <TextBlock Text="采集间隔（秒）" FontWeight="Bold" />
+    <TextBlock Text="{Binding L10n.SettingsInterval}" FontWeight="Bold" />
     <ComboBox ItemsSource="{Binding Intervals}"
               SelectedItem="{Binding IntervalSeconds, Mode=TwoWay}" />
+
+    <TextBlock Text="{Binding L10n.SettingsLanguage}" FontWeight="Bold" />
+    <ComboBox ItemsSource="{Binding LanguageNames}"
+              SelectedIndex="{Binding LanguageIndex, Mode=TwoWay}" />
+
     <TextBlock TextWrapping="Wrap" Foreground="Gray" FontSize="12"
-               Text="录制文件默认存到程序根目录 recordings\，可改为其他路径。间隔越小越精细、文件越大。" />
+               Text="{Binding L10n.SettingsHint}" />
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="保存" Click="OnSaveClick" />
-      <Button Content="取消" Click="OnCancelClick" />
+      <Button Content="{Binding L10n.SettingsSave}" Click="OnSaveClick" />
+      <Button Content="{Binding L10n.SettingsCancel}" Click="OnCancelClick" />
     </StackPanel>
   </StackPanel>
 </Window>

@@ -27,10 +27,11 @@ public partial class RecordingsWindow : Window
     private void OnDeleteClick(object? sender, RoutedEventArgs e)
     {
         if (_vm.Selected is null) return;
-        if (NativeDialog.Confirm($"确定删除 {_vm.Selected.Name}？"))
+        var l10n = Localization.Instance;
+        if (NativeDialog.Confirm(string.Format(l10n.Get("recs_delete_confirm"), _vm.Selected.Name), l10n.Get("recs_confirm")))
         {
             try { File.Delete(_vm.Selected.Path); }
-            catch (Exception ex) { NativeDialog.Alert($"删除失败: {ex.Message}"); }
+            catch (Exception ex) { NativeDialog.Alert(string.Format(l10n.Get("recs_delete_failed"), ex.Message), l10n.Get("recs_alert")); }
             _vm.Refresh();
         }
     }

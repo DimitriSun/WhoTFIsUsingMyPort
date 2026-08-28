@@ -1,17 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Whotfisusingmyport.App.Views.RecordingsWindow"
-        Title="录制文件"
+        Title="{Binding L10n.RecsTitle}"
         Width="780" Height="480"
         WindowStartupLocation="CenterOwner">
 
   <DockPanel Margin="10">
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,*"
           ColumnSpacing="10" Margin="0,0,0,8">
-      <Button Grid.Column="0" Content="刷新" Command="{Binding RefreshCommand}" />
-      <Button Grid.Column="1" Content="回放" Click="OnReplayClick" />
-      <Button Grid.Column="2" Content="删除" Click="OnDeleteClick" />
-      <Button Grid.Column="3" Content="打开目录" Click="OnOpenFolderClick" />
+      <Button Grid.Column="0" Content="{Binding L10n.Refresh}" Command="{Binding RefreshCommand}" />
+      <Button Grid.Column="1" Content="{Binding L10n.Replay}" Click="OnReplayClick" />
+      <Button Grid.Column="2" Content="{Binding L10n.RecsDelete}" Click="OnDeleteClick" />
+      <Button Grid.Column="3" Content="{Binding L10n.RecsOpenDir}" Click="OnOpenFolderClick" />
       <TextBlock Grid.Column="4" VerticalAlignment="Center" Foreground="Gray"
                  Text="{Binding DirText}" />
     </Grid>
@@ -21,9 +21,9 @@
               CanUserResizeColumns="True" CanUserSortColumns="True"
               GridLinesVisibility="Horizontal" HeadersVisibility="Column">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="文件名" Binding="{Binding Name}" Width="*" />
-        <DataGridTextColumn Header="大小" Binding="{Binding SizeText}" Width="Auto" />
-        <DataGridTextColumn Header="修改时间" Binding="{Binding Modified}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColFilename}" Binding="{Binding Name}" Width="*" />
+        <DataGridTextColumn Header="{Binding L10n.ColSize}" Binding="{Binding SizeText}" Width="Auto" />
+        <DataGridTextColumn Header="{Binding L10n.ColModified}" Binding="{Binding Modified}" Width="Auto" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

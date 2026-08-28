@@ -38,16 +38,33 @@ public sealed class StatsWindowViewModel : ObservableObject
     private readonly List<double> _rateHistory = new();
     private ReplayEngine? _engine;
     private RecordingFile? _loadedFile;
-    private string _liveSummary = "采集启动中…";
-    private string _recFileInfo = "未打开录制文件";
+    private string _liveSummary = "";
+    private string _recFileInfo = "";
     private string _recSummary = "";
+    private string _loadedPath = "";
     private AggDimension _dimension = AggDimension.Process;
+    private IReadOnlyList<string> _dimensionNames = BuildDimensionNames();
+
+    private static IReadOnlyList<string> BuildDimensionNames() =>
+        new[] { Localization.Instance.Get("stats_dim_proc"), Localization.Instance.Get("stats_dim_port") };
+
+    private string T(string key) => Localization.Instance.Get(key);
 
     public StatsWindowViewModel()
     {
         _liveTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, async (_, _) => await RefreshLiveAsync());
         _liveTimer.Start();
+        _liveSummary = T("status_ready");
+        _recFileInfo = T("replay_no_file");
         _ = RefreshLiveAsync();
+
+        Localization.Instance.LanguageChanged += () =>
+        {
+            DimensionNames = BuildDimensionNames();
+            if (_engine is null) { _recFileInfo = T("replay_no_file"); OnPropertyChanged(nameof(RecFileInfo)); }
+            if (LatestSnapshot is not null) _ = RefreshLiveAsync();
+            if (_loadedPath.Length > 0) LoadFile(_loadedPath);
+        };
     }
 
     public PortSnapshot? LatestSnapshot { get; private set; }
@@ -61,7 +78,11 @@ public sealed class StatsWindowViewModel : ObservableObject
     public string RecFileInfo { get => _recFileInfo; set => Set(ref _recFileInfo, value); }
     public string RecSummary { get => _recSummary; set => Set(ref _recSummary, value); }
 
-    public IReadOnlyList<string> DimensionNames { get; } = new[] { "按进程", "按端口" };
+    public IReadOnlyList<string> DimensionNames
+    {
+        get => _dimensionNames;
+        private set { _dimensionNames = value; OnPropertyChanged(); }
+    }
 
     public int DimensionIndex
     {
@@ -79,8 +100,8 @@ public sealed class StatsWindowViewModel : ObservableObject
         }
     }
 
-    public string Col1Header => _dimension == AggDimension.Process ? "进程名" : "端口";
-    public string Col2Header => _dimension == AggDimension.Process ? "路径" : "进程名";
+    public string Col1Header => _dimension == AggDimension.Process ? T("col_process") : T("col_local_port");
+    public string Col2Header => _dimension == AggDimension.Process ? T("col_path") : T("col_process");
 
     private bool SetDim(AggDimension value)
     {
@@ -132,11 +153,16 @@ public sealed class StatsWindowViewModel : ObservableObject
 
             BuildTopProcess(snap);
             BuildLiveTrend(snap);
-            LiveSummary = $"快照 {snap.CapturedAt:HH:mm:ss} · 连接 {snap.Connections.Count} · 监听 {snap.Listeners.Count} · 进程 {snap.Processes.Count} · 新建/2s {(_rateHistory.Count == 0 ? 0 : _rateHistory[^1])}";
+            LiveSummary = string.Format(T("stats_live_summary"),
+                snap.CapturedAt.ToString("HH:mm:ss"),
+                snap.Connections.Count,
+                snap.Listeners.Count,
+                snap.Processes.Count,
+                _rateHistory.Count == 0 ? 0 : _rateHistory[^1]);
         }
         catch (Exception ex)
         {
-            LiveSummary = $"采集失败: {ex.Message}";
+            LiveSummary = string.Format(T("status_capture_failed"), ex.Message);
         }
     }
 
@@ -144,10 +170,11 @@ public sealed class StatsWindowViewModel : ObservableObject
     {
         try
         {
+            _loadedPath = path;
             var file = RecordingReader.Read(path);
             _loadedFile = file;
             _engine = new ReplayEngine(file);
-            RecFileInfo = $"{Path.GetFileName(path)} · 事件 {file.Events.Count} · 关键帧 {file.Keyframes.Count}";
+            RecFileInfo = string.Format(T("replay_file_info"), Path.GetFileName(path), file.Events.Count, file.Keyframes.Count);
 
             var duration = (_engine.EndTime - _engine.StartTime).TotalSeconds;
             const int samples = 120;
@@ -163,7 +190,7 @@ public sealed class StatsWindowViewModel : ObservableObject
                 new LineSeries<double>
                 {
                     Values = counts,
-                    Name = "连接数",
+                    Name = T("stats_legend_conns"),
                     Stroke = new SolidColorPaint(SKColors.SteelBlue) { StrokeThickness = 2 },
                     Fill = null,
                     GeometrySize = 0,
@@ -197,7 +224,7 @@ public sealed class StatsWindowViewModel : ObservableObject
                 new LineSeries<double>
                 {
                     Values = rateValues,
-                    Name = "新连接/秒",
+                    Name = T("stats_legend_rate"),
                     Stroke = new SolidColorPaint(SKColors.Orange) { StrokeThickness = 2 },
                     Fill = null,
                     GeometrySize = 0,
@@ -217,7 +244,12 @@ public sealed class StatsWindowViewModel : ObservableObject
             var final = _engine.Reconstruct(_engine.EndTime);
             BuildAggregate(final);
 
-            RecSummary = $"时长 {TimeSpan.FromSeconds(duration):hh\\:mm\\:ss} · 事件 {file.Events.Count} · 关键帧 {file.Keyframes.Count} · 进程 {file.Processes.Count} · 文件 {new FileInfo(path).Length / 1024.0:F0} KB";
+            RecSummary = string.Format(T("stats_rec_summary"),
+                TimeSpan.FromSeconds(duration).ToString(@"hh\:mm\:ss"),
+                file.Events.Count,
+                file.Keyframes.Count,
+                file.Processes.Count,
+                new FileInfo(path).Length / 1024.0);
             OnPropertyChanged(nameof(RecTrendSeries));
             OnPropertyChanged(nameof(RecEventRateSeries));
             OnPropertyChanged(nameof(RecTrendXAxes));
@@ -226,7 +258,7 @@ public sealed class StatsWindowViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            RecSummary = $"加载失败: {ex.Message}";
+            RecSummary = string.Format(T("replay_load_failed"), ex.Message);
         }
     }
 
@@ -256,7 +288,7 @@ public sealed class StatsWindowViewModel : ObservableObject
             new ColumnSeries<double>
             {
                 Values = top.Select(x => (double)x.Count).ToList(),
-                Name = "连接数",
+                Name = T("stats_legend_conns"),
                 Fill = new SolidColorPaint(new SKColor(0x5B, 0x8D, 0xEF)),
             },
         };
@@ -280,7 +312,7 @@ public sealed class StatsWindowViewModel : ObservableObject
             new LineSeries<double>
             {
                 Values = _connHistory.ToList(),
-                Name = "连接数",
+                Name = T("stats_legend_conns"),
                 Stroke = new SolidColorPaint(SKColors.SteelBlue) { StrokeThickness = 2 },
                 Fill = null,
                 GeometrySize = 0,

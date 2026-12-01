@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- GUI 冒烟测试时临时置空：-p:ApplicationManifest= 从命令行覆盖 -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>WhoTFIsUsingMyPort</Product>
     <Description>WhoTFIsUsingMyPort — Windows 端口可视化工具：谁在用我的端口</Description>
     <Company>whotfisusingmyport</Company>

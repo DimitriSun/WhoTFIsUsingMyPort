@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Whotfisusingmyport.App.Views.RecordingsTabView">
+
+  <DockPanel>
+    <!-- Top flat toolbar -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="16,8">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*" ColumnSpacing="8">
+        <Button Grid.Column="0" Classes="tonal" Content="{Binding L10n.Refresh}" Command="{Binding RefreshCommand}" />
+        <Button Grid.Column="1" Classes="accent" Content="{Binding L10n.Replay}" Click="OnReplayClick" />
+        <Button Grid.Column="2" Classes="danger" Content="{Binding L10n.RecsDelete}" Click="OnDeleteClick" />
+        <Button Grid.Column="3" Classes="flat" Content="{Binding L10n.RecsOpenDir}" Click="OnOpenFolderClick" />
+        <TextBlock Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right"
+                   Foreground="{DynamicResource AppTextMuted}" FontSize="12"
+                   Text="{Binding DirText}" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Border>
+
+    <DataGrid x:Name="RecsGrid"
+              ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
+              AutoGenerateColumns="False" IsReadOnly="True"
+              CanUserResizeColumns="True" CanUserSortColumns="True"
+              GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+              DoubleTapped="OnGridDoubleTapped">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="{Binding L10n.ColFilename}" Binding="{Binding Name}" Width="*" />
+        <DataGridTextColumn Header="{Binding L10n.ColSize}" Binding="{Binding SizeText}" Width="120" />
+        <DataGridTextColumn Header="{Binding L10n.ColModified}" Binding="{Binding Modified}" Width="180" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

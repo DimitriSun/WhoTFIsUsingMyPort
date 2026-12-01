@@ -2,22 +2,29 @@ using Whotfisusingmyport.App.Models;
 
 namespace Whotfisusingmyport.App.ViewModels;
 
-/// <summary>设置窗口：录制目录 + 采集间隔 + 语言。</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private string _recordingDirectory;
     private double _intervalSeconds;
     private int _languageIndex;
+    private int _themeIndex;
+    private bool _minimizeToTray;
+    private int _layoutIndex;
 
-    public SettingsViewModel(AppSettings settings)
+    public SettingsViewModel(AppSettings current)
     {
-        _recordingDirectory = settings.RecordingDirectory;
-        _intervalSeconds = settings.IntervalSeconds;
-        _languageIndex = settings.Language == "en" ? 1 : 0;
+        _recordingDirectory = current.RecordingDirectory;
+        _intervalSeconds = current.IntervalSeconds;
+        _languageIndex = current.Language == "en" ? 1 : 0;
+        _themeIndex = current.Theme == "light" ? 1 : 0;
+        _minimizeToTray = current.MinimizeToTray;
+        _layoutIndex = current.DefaultLayout switch
+        {
+            "grouped" => 1,
+            "force" => 2,
+            _ => 0,
+        };
     }
-
-    public IReadOnlyList<double> Intervals { get; } = new[] { 0.5, 1.0, 2.0, 5.0 };
-    public IReadOnlyList<string> LanguageNames { get; } = new[] { "简体中文", "English" };
 
     public string RecordingDirectory
     {
@@ -37,15 +44,52 @@ public sealed class SettingsViewModel : ObservableObject
         set => Set(ref _languageIndex, value);
     }
 
-    public void Save()
+    public int ThemeIndex
     {
-        var lang = LanguageIndex == 1 ? UiLanguage.En : UiLanguage.ZhCn;
-        Localization.Instance.Language = lang;
-        new AppSettings
-        {
-            RecordingDirectory = RecordingDirectory,
-            IntervalSeconds = IntervalSeconds,
-            Language = lang == UiLanguage.En ? "en" : "zh",
-        }.Save();
+        get => _themeIndex;
+        set => Set(ref _themeIndex, value);
     }
+
+    public bool MinimizeToTray
+    {
+        get => _minimizeToTray;
+        set => Set(ref _minimizeToTray, value);
+    }
+
+    public int LayoutIndex
+    {
+        get => _layoutIndex;
+        set => Set(ref _layoutIndex, value);
+    }
+
+    public IReadOnlyList<double> Intervals { get; } = new[] { 0.5, 1.0, 2.0, 5.0 };
+    public IReadOnlyList<string> LanguageNames { get; } = new[] { "简体中文", "English" };
+
+    public IReadOnlyList<string> ThemeNames => new[]
+    {
+        Localization.Instance.Get("theme_dark"),
+        Localization.Instance.Get("theme_light"),
+    };
+
+    public IReadOnlyList<string> LayoutNames => new[]
+    {
+        Localization.Instance.Get("topo_layout_layered"),
+        Localization.Instance.Get("topo_layout_grouped"),
+        Localization.Instance.Get("topo_layout_force"),
+    };
+
+    public AppSettings ToSettings() => new()
+    {
+        RecordingDirectory = string.IsNullOrWhiteSpace(RecordingDirectory) ? "recordings" : RecordingDirectory.Trim(),
+        IntervalSeconds = Math.Max(0.2, IntervalSeconds),
+        Language = LanguageIndex == 1 ? "en" : "zh",
+        Theme = ThemeIndex == 1 ? "light" : "dark",
+        MinimizeToTray = MinimizeToTray,
+        DefaultLayout = LayoutIndex switch
+        {
+            1 => "grouped",
+            2 => "force",
+            _ => "layered",
+        },
+    };
 }

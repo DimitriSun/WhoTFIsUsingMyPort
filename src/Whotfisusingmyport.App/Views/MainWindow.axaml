@@ -1,60 +1,269 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Whotfisusingmyport.App.Views"
         x:Class="Whotfisusingmyport.App.Views.MainWindow"
         Title="{Binding L10n.MainTitle}"
-        Width="1200" Height="760"
+        Width="1280" Height="800"
+        MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen">
 
   <DockPanel>
-    <Grid DockPanel.Dock="Top" Margin="10,8,10,8"
-          ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
-          ColumnSpacing="10">
-      <TextBlock Grid.Column="0" Text="{Binding L10n.PortList}" VerticalAlignment="Center"
-                 FontWeight="Bold" FontSize="15" />
-      <TextBox Grid.Column="1" Watermark="{Binding L10n.SearchWatermark}"
-               Text="{Binding SearchText}" />
-      <CheckBox Grid.Column="2" Content="{Binding L10n.OnlyListening}" IsChecked="{Binding OnlyListening}"
-                VerticalAlignment="Center" />
-      <CheckBox Grid.Column="3" Content="{Binding L10n.AutoRefresh}" IsChecked="{Binding AutoRefresh}"
-                VerticalAlignment="Center" />
-      <Button Grid.Column="4" Content="{Binding L10n.Refresh}" Command="{Binding RefreshCommand}" />
-      <Button Grid.Column="5" Content="{Binding L10n.Detective}" Click="OnDetectiveClick" />
+    <!-- Fiddler-style Top Workbench Header: Primary Tabs + Right Controls (NO sidebar, NO cards) -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="12,0,12,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <!-- Brand + Top Metro Navigation Tabs -->
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+          <Image Source="avares://WhoTFIsUsingMyPort/Assets/app.png"
+                 Width="20" Height="20" Margin="4,0,12,0" VerticalAlignment="Center" />
+
+          <RadioButton Classes="navtab" GroupName="MainNav"
+                       Content="{Binding L10n.TabPorts}"
+                       IsChecked="{Binding IsPortsTab, Mode=TwoWay}" />
+          <RadioButton Classes="navtab" GroupName="MainNav"
+                       Content="{Binding L10n.TabTopology}"
+                       IsChecked="{Binding IsTopologyTab, Mode=TwoWay}" />
+          <RadioButton Classes="navtab" GroupName="MainNav"
+                       Content="{Binding L10n.TabDetective}"
+                       IsChecked="{Binding IsDetectiveTab, Mode=TwoWay}" />
+          <RadioButton Classes="navtab" GroupName="MainNav"
+                       Content="{Binding L10n.TabReplay}"
+                       IsChecked="{Binding IsReplayTab, Mode=TwoWay}" />
+          <RadioButton Classes="navtab" GroupName="MainNav"
+                       Content="{Binding L10n.TabStats}"
+                       IsChecked="{Binding IsStatsTab, Mode=TwoWay}" />
+          <RadioButton Classes="navtab" GroupName="MainNav"
+                       Content="{Binding L10n.TabRecordings}"
+                       IsChecked="{Binding IsRecordingsTab, Mode=TwoWay}" />
+        </StackPanel>
+
+        <!-- Right Quick Command Strip -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <!-- Live Recording Indicator Dot -->
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource AppDanger}"
+                   IsVisible="{Binding IsRecording}" VerticalAlignment="Center" Margin="0,0,2,0" />
+
+          <Button Classes="tonal" Command="{Binding ToggleRecordingCommand}"
+                  IsVisible="{Binding !IsRecording}"
+                  Content="{Binding L10n.StartRecording}" Padding="10,4" />
+          <Button Classes="danger" Command="{Binding ToggleRecordingCommand}"
+                  IsVisible="{Binding IsRecording}"
+                  Content="{Binding L10n.StopRecording}" Padding="10,4" />
+
+          <Border Width="1" Height="16" Background="{DynamicResource AppHairline}" Margin="4,0" />
+
+          <Button Classes="flat" Command="{Binding ToggleThemeCommand}"
+                  Content="{Binding ThemeButtonText}" Padding="8,4" />
+          <Button Classes="flat" Command="{Binding ToggleLanguageCommand}"
+                  Content="{Binding L10n.LangToggleLabel}" Padding="8,4" />
+          <Button Classes="flat" Click="OnSettingsClick"
+                  Content="{Binding L10n.Settings}" Padding="8,4" />
+          <Button Classes="flat" Click="OnMinimizeToTrayClick"
+                  Content="{Binding L10n.MinimizeTray}"
+                  ToolTip.Tip="{Binding L10n.MinimizeTrayTip}" Padding="8,4" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Bottom Hairline Status Strip -->
+    <Border DockPanel.Dock="Bottom"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,1,0,0"
+            Padding="14,5">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <TextBlock Grid.Column="0" Text="{Binding Status}"
+                   Foreground="{DynamicResource AppTextSecondary}" FontSize="11.5"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1" Text="{Binding RecordingStatus}"
+                   Foreground="{DynamicResource AppTextMuted}" FontSize="11.5"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- Main Tab Workspace Area (Full-bleed, flat Metro layout) -->
+    <Grid>
+      <!-- TAB 0: Ports Workbench -->
+      <DockPanel IsVisible="{Binding IsPortsTab}">
+        <!-- Metro Flat KPI + Filter Bar (zero cards, layout & typography only) -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource AppSurfaceBg}"
+                BorderBrush="{DynamicResource AppHairline}"
+                BorderThickness="0,0,0,1"
+                Padding="16,10">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
+            <!-- Inline Metro KPI Numbers -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="22" VerticalAlignment="Center">
+              <StackPanel Spacing="0">
+                <TextBlock Text="{Binding KpiConnections}" Classes="metric-value" />
+                <TextBlock Text="{Binding L10n.KpiConnections}" Classes="metric-label" />
+              </StackPanel>
+              <StackPanel Spacing="0">
+                <TextBlock Text="{Binding KpiListeners}" Classes="metric-value"
+                           Foreground="{DynamicResource AppListen}" />
+                <TextBlock Text="{Binding L10n.KpiListeners}" Classes="metric-label" />
+              </StackPanel>
+              <StackPanel Spacing="0">
+                <TextBlock Text="{Binding KpiExternal}" Classes="metric-value"
+                           Foreground="{DynamicResource AppEstab}" />
+                <TextBlock Text="{Binding L10n.KpiExternal}" Classes="metric-label" />
+              </StackPanel>
+              <StackPanel Spacing="0">
+                <TextBlock Text="{Binding KpiRate}" Classes="metric-value" />
+                <TextBlock Text="{Binding L10n.KpiRate}" Classes="metric-label" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Search Input -->
+            <TextBox Grid.Column="1" Classes="flat" VerticalAlignment="Center"
+                     Watermark="{Binding L10n.SearchWatermark}"
+                     Text="{Binding SearchText}" />
+
+            <!-- Filter Chips + View Mode + Refresh -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <ToggleButton Classes="chip" Content="{Binding L10n.ViewFlatList}" IsChecked="{Binding IsFlatListView, Mode=TwoWay}" />
+              <ToggleButton Classes="chip" Content="{Binding L10n.ViewProcTree}" IsChecked="{Binding IsProcessTreeView, Mode=TwoWay}" />
+
+              <Border Width="1" Height="16" Background="{DynamicResource AppHairline}" Margin="4,0" />
+
+              <ToggleButton Classes="chip" Content="{Binding L10n.FilterAll}" IsChecked="{Binding IsFilterAll, Mode=TwoWay}" />
+              <ToggleButton Classes="chip" Content="{Binding L10n.FilterTcp}" IsChecked="{Binding IsFilterTcp, Mode=TwoWay}" />
+              <ToggleButton Classes="chip" Content="{Binding L10n.FilterUdp}" IsChecked="{Binding IsFilterUdp, Mode=TwoWay}" />
+
+              <Border Width="1" Height="16" Background="{DynamicResource AppHairline}" Margin="4,0" />
+
+              <ToggleButton Classes="chip" Content="{Binding L10n.OnlyListening}" IsChecked="{Binding OnlyListening, Mode=TwoWay}" />
+              <ToggleButton Classes="chip" Content="{Binding L10n.FilterExternal}" IsChecked="{Binding OnlyExternal, Mode=TwoWay}" />
+              <ToggleButton Classes="chip" Content="{Binding L10n.AutoRefresh}" IsChecked="{Binding AutoRefresh, Mode=TwoWay}" />
+
+              <Button Classes="flat" Content="{Binding L10n.TreeExpandAll}"
+                      Command="{Binding ExpandAllTreeCommand}"
+                      IsVisible="{Binding IsProcessTreeView}" Padding="8,4" />
+              <Button Classes="flat" Content="{Binding L10n.TreeCollapseAll}"
+                      Command="{Binding CollapseAllTreeCommand}"
+                      IsVisible="{Binding IsProcessTreeView}" Padding="8,4" />
+
+              <Button Classes="tonal" Content="{Binding L10n.Refresh}" Command="{Binding RefreshCommand}" Margin="4,0,0,0" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Edge-to-Edge Flat Port DataGrid OR Process Tree -->
+        <Grid>
+          <DataGrid x:Name="PortGrid"
+                    IsVisible="{Binding IsFlatListView}"
+                    ItemsSource="{Binding Rows}"
+                    AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserResizeColumns="True" CanUserSortColumns="True"
+                    GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                    DoubleTapped="OnGridDoubleTapped">
+          <DataGrid.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="{Binding L10n.CtxDetective}" Click="OnCtxDetectiveClick" />
+              <MenuItem Header="{Binding L10n.CtxLocateTopo}" Click="OnCtxLocateTopoClick" />
+              <Separator />
+              <MenuItem Header="{Binding L10n.CtxCopyAddr}" Click="OnCtxCopyAddrClick" />
+              <MenuItem Header="{Binding L10n.CtxCopyCmd}" Click="OnCtxCopyCmdClick" />
+              <MenuItem Header="{Binding L10n.CtxOpenFolder}" Click="OnCtxOpenFolderClick" />
+              <Separator />
+              <MenuItem Header="{Binding L10n.CtxKillProc}" Click="OnCtxKillProcClick"
+                        Foreground="{DynamicResource AppDanger}" />
+            </ContextMenu>
+          </DataGrid.ContextMenu>
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Header="{Binding L10n.ColProtocol}" Width="66" SortMemberPath="Protocol">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Grid VerticalAlignment="Center" Margin="10,0">
+                    <TextBlock Text="{Binding Protocol}" FontWeight="SemiBold" FontSize="11.5"
+                               Foreground="{DynamicResource AppTextSecondary}"
+                               IsVisible="{Binding !IsUdp}" />
+                    <TextBlock Text="{Binding Protocol}" FontWeight="SemiBold" FontSize="11.5"
+                               Foreground="{DynamicResource AppUdp}"
+                               IsVisible="{Binding IsUdp}" />
+                  </Grid>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <DataGridTemplateColumn Header="{Binding L10n.ColState}" Width="116" SortMemberPath="State">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Grid VerticalAlignment="Center" Margin="10,0">
+                    <TextBlock Text="{Binding State}" FontWeight="SemiBold" FontSize="11.5"
+                               Foreground="{DynamicResource AppListen}"
+                               IsVisible="{Binding IsListening}" />
+                    <TextBlock Text="{Binding State}" FontWeight="Medium" FontSize="11.5"
+                               Foreground="{DynamicResource AppEstab}"
+                               IsVisible="{Binding IsEstablished}" />
+                    <TextBlock Text="{Binding State}" FontWeight="Medium" FontSize="11.5"
+                               Foreground="{DynamicResource AppWarn}"
+                               IsVisible="{Binding IsWarningState}" />
+                    <TextBlock Text="{Binding State}" FontSize="11.5"
+                               Foreground="{DynamicResource AppTextMuted}">
+                      <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="!IsListening" />
+                          <Binding Path="!IsEstablished" />
+                          <Binding Path="!IsWarningState" />
+                        </MultiBinding>
+                      </TextBlock.IsVisible>
+                    </TextBlock>
+                  </Grid>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <DataGridTextColumn Header="{Binding L10n.ColLocalPort}" Binding="{Binding PortDisplay}" Width="125" SortMemberPath="LocalPort" />
+            <DataGridTextColumn Header="{Binding L10n.ColLocalAddr}" Binding="{Binding LocalAddress}" Width="130" />
+            <DataGridTextColumn Header="{Binding L10n.ColRemote}" Binding="{Binding Remote}" Width="175" />
+            <DataGridTextColumn Header="{Binding L10n.ColPid}" Binding="{Binding Pid}" Width="74" />
+            <DataGridTextColumn Header="{Binding L10n.ColProcess}" Binding="{Binding ProcessName}" Width="155" />
+            <DataGridTextColumn Header="{Binding L10n.ColService}" Binding="{Binding Services}" Width="140" />
+            <DataGridTextColumn Header="{Binding L10n.ColPath}" Binding="{Binding ProcessPath}" Width="*" />
+          </DataGrid.Columns>
+          </DataGrid>
+
+          <!-- Process Tree View (Parent-Child Hierarchy) -->
+          <Panel IsVisible="{Binding IsProcessTreeView}">
+            <views:ProcessTreeView x:Name="ProcessTree"
+                                   DataContext="{Binding ProcessTreeVm}" />
+          </Panel>
+        </Grid>
+      </DockPanel>
+
+      <!-- TAB 1: High-Performance SkiaSharp Topology -->
+      <Panel IsVisible="{Binding IsTopologyTab}">
+        <views:TopologyTabView x:Name="TopologyTab"
+                               DataContext="{Binding TopologyVm}" />
+      </Panel>
+
+      <!-- TAB 2: Structured Port Detective -->
+      <Panel IsVisible="{Binding IsDetectiveTab}">
+        <views:DetectiveTabView x:Name="DetectiveTab"
+                                DataContext="{Binding DetectiveVm}" />
+      </Panel>
+
+      <!-- TAB 3: Recording Replay -->
+      <Panel IsVisible="{Binding IsReplayTab}">
+        <views:ReplayTabView x:Name="ReplayTab"
+                             DataContext="{Binding ReplayVm}" />
+      </Panel>
+
+      <!-- TAB 4: Live & Recording Stats -->
+      <Panel IsVisible="{Binding IsStatsTab}">
+        <views:StatsTabView x:Name="StatsTab"
+                            DataContext="{Binding StatsVm}" />
+      </Panel>
+
+      <!-- TAB 5: Recordings Manager -->
+      <Panel IsVisible="{Binding IsRecordingsTab}">
+        <views:RecordingsTabView x:Name="RecordingsTab"
+                                 DataContext="{Binding RecordingsVm}" />
+      </Panel>
     </Grid>
-
-    <Grid DockPanel.Dock="Top" Margin="10,0,10,8"
-          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
-          ColumnSpacing="10">
-      <Button Grid.Column="0" Content="{Binding L10n.StartRecording}" Command="{Binding StartRecordingCommand}" />
-      <Button Grid.Column="1" Content="{Binding L10n.StopRecording}" Command="{Binding StopRecordingCommand}" />
-      <Button Grid.Column="2" Content="{Binding L10n.Replay}" Click="OnReplayClick" />
-      <Button Grid.Column="3" Content="{Binding L10n.TopologySnapshot}" Click="OnTopologyClick" />
-      <Button Grid.Column="4" Content="{Binding L10n.Stats}" Click="OnStatsClick" />
-      <Button Grid.Column="5" Content="{Binding L10n.Recordings}" Click="OnRecordingsClick" />
-      <Button Grid.Column="6" Content="{Binding L10n.Settings}" Click="OnSettingsClick" />
-      <TextBlock Grid.Column="7" VerticalAlignment="Center" Foreground="Gray"
-                 Text="{Binding RecordingStatus}" />
-    </Grid>
-
-    <TextBlock DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray"
-               Text="{Binding Status}" />
-
-    <DataGrid x:Name="PortGrid" Margin="10,0,10,8"
-              ItemsSource="{Binding Rows}"
-              AutoGenerateColumns="False" IsReadOnly="True"
-              CanUserResizeColumns="True" CanUserSortColumns="True"
-              GridLinesVisibility="Horizontal" HeadersVisibility="Column"
-              DoubleTapped="OnGridDoubleTapped">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="{Binding L10n.ColProtocol}" Binding="{Binding Protocol}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColState}" Binding="{Binding State}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColLocalAddr}" Binding="{Binding LocalAddress}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColLocalPort}" Binding="{Binding LocalPort}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColRemote}" Binding="{Binding Remote}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColPid}" Binding="{Binding Pid}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColProcess}" Binding="{Binding ProcessName}" Width="Auto" />
-        <DataGridTextColumn Header="{Binding L10n.ColPath}" Binding="{Binding ProcessPath}" Width="*" />
-        <DataGridTextColumn Header="{Binding L10n.ColService}" Binding="{Binding Services}" Width="Auto" />
-      </DataGrid.Columns>
-    </DataGrid>
   </DockPanel>
 </Window>

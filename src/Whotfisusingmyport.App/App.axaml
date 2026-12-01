@@ -3,7 +3,21 @@
              x:Class="Whotfisusingmyport.App.App"
              RequestedThemeVariant="Dark">
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark"
+                               Accent="#3A6EA5"
+                               RegionColor="#141517"
+                               ChromeMedium="#1B1D20"
+                               ChromeMediumLow="#23262A" />
+        <ColorPaletteResources x:Key="Light"
+                               Accent="#2B5B8C"
+                               RegionColor="#FAFAFB"
+                               ChromeMedium="#F1F2F4"
+                               ChromeMediumLow="#E7E9ED" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+    <StyleInclude Source="avares://WhoTFIsUsingMyPort/Styles/AppTheme.axaml" />
   </Application.Styles>
 </Application>

@@ -15,6 +15,15 @@ public sealed class SnapshotDiff
     /// <summary>是否首个快照（基线）。基线只建索引，不发事件。</summary>
     public bool IsBaseline { get; private set; } = true;
 
+    /// <summary>重置 diff 状态，下次 Push 将重新建立基线。</summary>
+    public void Reset()
+    {
+        _prev.Clear();
+        _prevListeners.Clear();
+        _prevProcs.Clear();
+        IsBaseline = true;
+    }
+
     public DiffResult Push(PortSnapshot snap)
     {
         var ts = snap.CapturedAt.ToString("o");
@@ -48,6 +57,8 @@ public sealed class SnapshotDiff
                         c.RemoteAddress?.ToString(), c.RemotePort,
                         null, c.Pid));
             }
+            _prev.Clear();
+            foreach (var (k, v) in cur) _prev[k] = v;
 
             var curListeners = new Dictionary<(string, string, int, int), ListenerInfo>();
             foreach (var l in snap.Listeners)

@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Whotfisusingmyport.App.Views.ProcessTreeView">
+
+  <!-- Edge-to-Edge Flat Metro Process Tree DataGrid (NO cards) -->
+  <DataGrid x:Name="TreeGrid"
+            ItemsSource="{Binding VisibleRows}"
+            SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+            AutoGenerateColumns="False" IsReadOnly="True"
+            CanUserResizeColumns="True" CanUserSortColumns="False"
+            GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+            DoubleTapped="OnTreeDoubleTapped">
+    <DataGrid.ContextMenu>
+      <ContextMenu Opening="OnContextMenuOpening">
+        <MenuItem x:Name="CtxInspectItem"
+                  Header="{Binding L10n.CtxDetective}"
+                  Click="OnCtxInspectClick" />
+        <MenuItem x:Name="CtxLocateItem"
+                  Header="{Binding L10n.CtxLocateTopo}"
+                  Click="OnCtxLocateTopoClick" />
+        <Separator />
+        <MenuItem x:Name="CtxCopyCmdItem"
+                  Header="{Binding L10n.CtxCopyCmd}"
+                  Click="OnCtxCopyCmdClick" />
+        <MenuItem x:Name="CtxOpenFolderItem"
+                  Header="{Binding L10n.CtxOpenFolder}"
+                  Click="OnCtxOpenFolderClick" />
+        <Separator />
+        <MenuItem x:Name="CtxKillItem"
+                  Header="{Binding L10n.CtxKillProc}"
+                  Click="OnCtxKillClick"
+                  Foreground="{DynamicResource AppDanger}" />
+      </ContextMenu>
+    </DataGrid.ContextMenu>
+
+    <DataGrid.Columns>
+      <!-- Indented Process Tree Column -->
+      <DataGridTemplateColumn Header="{Binding L10n.ColProcess}" Width="260">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <Border Padding="{Binding IndentPadding}">
+              <Grid ColumnDefinitions="20,*,Auto" VerticalAlignment="Center">
+                <Button Grid.Column="0" Classes="flat"
+                        Content="{Binding Chevron}"
+                        IsVisible="{Binding HasChildren}"
+                        Tag="{Binding Pid}"
+                        Click="OnChevronClick"
+                        Width="18" Height="18" Padding="0"
+                        FontSize="11"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Foreground="{DynamicResource AppTextSecondary}" />
+
+                <Panel Grid.Column="1" VerticalAlignment="Center" Margin="2,0,0,0">
+                  <TextBlock Text="{Binding Name}"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource AppTextPrimary}"
+                             TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding HasListening}" />
+                  <TextBlock Text="{Binding Name}"
+                             Foreground="{DynamicResource AppTextPrimary}"
+                             TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding IsActiveNonListening}" />
+                  <TextBlock Text="{Binding Name}"
+                             Foreground="{DynamicResource AppTextMuted}"
+                             TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding IsAncestorOnly}" />
+                </Panel>
+
+                <TextBlock Grid.Column="2"
+                           Text="{Binding PidDisplay}"
+                           FontSize="11"
+                           Foreground="{DynamicResource AppTextMuted}"
+                           VerticalAlignment="Center"
+                           Margin="6,0,0,0" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+
+      <!-- Listening Ports Column -->
+      <DataGridTemplateColumn Header="{Binding L10n.ColListeningPorts}" Width="190">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <Grid VerticalAlignment="Center" Margin="10,0">
+              <TextBlock Text="{Binding ListeningPortsText}"
+                         FontFamily="Consolas, Cascadia Mono, monospace"
+                         FontWeight="SemiBold" FontSize="12"
+                         Foreground="{DynamicResource AppListen}"
+                         TextTrimming="CharacterEllipsis"
+                         IsVisible="{Binding HasListening}" />
+              <TextBlock Text="-"
+                         FontSize="12"
+                         Foreground="{DynamicResource AppTextMuted}"
+                         IsVisible="{Binding !HasListening}" />
+            </Grid>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+
+      <!-- Connections Count -->
+      <DataGridTextColumn Header="{Binding L10n.ColConnCount}"
+                          Binding="{Binding ConnectionCountText}"
+                          Width="78" />
+
+      <!-- External Connections Count -->
+      <DataGridTemplateColumn Header="{Binding L10n.ColExternalCount}" Width="68">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <Grid VerticalAlignment="Center" Margin="10,0">
+              <TextBlock Text="{Binding ExternalCount}"
+                         FontWeight="SemiBold" FontSize="12"
+                         Foreground="{DynamicResource AppEstab}"
+                         IsVisible="{Binding HasExternal}" />
+              <TextBlock Text="-"
+                         FontSize="12"
+                         Foreground="{DynamicResource AppTextMuted}"
+                         IsVisible="{Binding !HasExternal}" />
+            </Grid>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+
+      <!-- Windows Services -->
+      <DataGridTextColumn Header="{Binding L10n.ColService}"
+                          Binding="{Binding Services}"
+                          Width="140" />
+
+      <!-- Executable Path -->
+      <DataGridTextColumn Header="{Binding L10n.ColPath}"
+                          Binding="{Binding Path}"
+                          Width="*" />
+    </DataGrid.Columns>
+  </DataGrid>
+</UserControl>

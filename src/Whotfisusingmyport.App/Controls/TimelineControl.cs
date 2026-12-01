@@ -3,25 +3,74 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Whotfisusingmyport.Core.Replay;
 
 namespace Whotfisusingmyport.App.Controls;
 
 /// <summary>
-/// 回放时间轴：轨道 + 刻度 + 事件标记 + 播放头，支持点击/拖拽 seek 和 ←/→ 键盘微调。
-/// Avalonia 命中测试按边界进行，Control 无背景也能接收指针事件。
+/// 回放时间轴：MD3 冷色调扁平样式 + 主题自适应 + 悬停时间预览 + 事件标记 + 播放头。
+/// 复用画笔避免每帧分配。
 /// </summary>
 public sealed class TimelineControl : Control
 {
     private bool _dragging;
     private double _duration = 60;
     private double _position;
+    private double? _hoverX;
     private DateTime _startTime = DateTime.Now;
     private IReadOnlyList<TimelineMarker>? _markers;
+
+    // 缓存画笔（仅在主题切换时重建 — 石墨炭灰 + 普鲁士钢蓝）
+    private bool _cachedDark = true;
+    private IBrush _trackBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x32, 0x38));
+    private IBrush _progressBrush = new SolidColorBrush(Color.FromRgb(0x7D, 0xA7, 0xD9));
+    private IPen _tickPen = new Pen(new SolidColorBrush(Color.FromRgb(0x45, 0x4B, 0x54)), 1);
+    private IBrush _labelBrush = new SolidColorBrush(Color.FromRgb(0xA0, 0xA6, 0xB0));
+    private IPen _markerPen = new Pen(new SolidColorBrush(Color.FromRgb(0xD4, 0xA3, 0x59)), 2);
+    private IPen _playheadPen = new Pen(new SolidColorBrush(Color.FromRgb(0x7D, 0xA7, 0xD9)), 2);
+    private IBrush _playheadBrush = new SolidColorBrush(Color.FromRgb(0x7D, 0xA7, 0xD9));
+    private IPen _hoverPen = new Pen(new SolidColorBrush(Color.FromArgb(0x88, 0xA0, 0xA6, 0xB0)), 1);
 
     public TimelineControl()
     {
         Focusable = true;
+        ActualThemeVariantChanged += (_, _) => { UpdateThemeBrushes(); InvalidateVisual(); };
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        UpdateThemeBrushes();
+    }
+
+    private void UpdateThemeBrushes()
+    {
+        bool isDark = ActualThemeVariant != ThemeVariant.Light;
+        if (isDark == _cachedDark) return;
+        _cachedDark = isDark;
+        if (isDark)
+        {
+            _trackBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x32, 0x38));
+            _progressBrush = new SolidColorBrush(Color.FromRgb(0x7D, 0xA7, 0xD9));
+            _tickPen = new Pen(new SolidColorBrush(Color.FromRgb(0x45, 0x4B, 0x54)), 1);
+            _labelBrush = new SolidColorBrush(Color.FromRgb(0xA0, 0xA6, 0xB0));
+            _markerPen = new Pen(new SolidColorBrush(Color.FromRgb(0xD4, 0xA3, 0x59)), 2);
+            _playheadPen = new Pen(new SolidColorBrush(Color.FromRgb(0x7D, 0xA7, 0xD9)), 2);
+            _playheadBrush = new SolidColorBrush(Color.FromRgb(0x7D, 0xA7, 0xD9));
+            _hoverPen = new Pen(new SolidColorBrush(Color.FromArgb(0x88, 0xA0, 0xA6, 0xB0)), 1);
+        }
+        else
+        {
+            _trackBrush = new SolidColorBrush(Color.FromRgb(0xD6, 0xD9, 0xDF));
+            _progressBrush = new SolidColorBrush(Color.FromRgb(0x2B, 0x5B, 0x8C));
+            _tickPen = new Pen(new SolidColorBrush(Color.FromRgb(0xB8, 0xBE, 0xC8)), 1);
+            _labelBrush = new SolidColorBrush(Color.FromRgb(0x52, 0x58, 0x64));
+            _markerPen = new Pen(new SolidColorBrush(Color.FromRgb(0xA6, 0x6D, 0x1F)), 2);
+            _playheadPen = new Pen(new SolidColorBrush(Color.FromRgb(0x2B, 0x5B, 0x8C)), 2);
+            _playheadBrush = new SolidColorBrush(Color.FromRgb(0x2B, 0x5B, 0x8C));
+            _hoverPen = new Pen(new SolidColorBrush(Color.FromArgb(0x88, 0x52, 0x58, 0x64)), 1);
+        }
     }
 
     public double Duration
@@ -55,56 +104,79 @@ public sealed class TimelineControl : Control
     {
         var w = Bounds.Width;
         var h = Bounds.Height;
-        if (w <= 0) return;
+        if (w <= 8 || h <= 8) return;
 
-        var trackBrush = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33));
-        var tickBrush = new SolidColorBrush(Color.FromRgb(0x77, 0x77, 0x77));
+        double trackY = h * 0.5;
+        double px = Position / Duration * w;
 
-        // 轨道
-        context.DrawRectangle(trackBrush, null, new Rect(0, h / 2 - 4, w, 8));
+        // 轨道底色 + 已播放进度条
+        context.DrawRectangle(_trackBrush, null, new Rect(0, trackY - 2, w, 4), 2, 2);
+        if (px > 0)
+            context.DrawRectangle(_progressBrush, null, new Rect(0, trackY - 2, px, 4), 2, 2);
 
-        // 刻度（自适应步长）
-        int step = 10;
-        while (w / (Duration / step) < 40) step *= 2;
-        var tickPen = new Pen(tickBrush, 1);
+        // 自适应刻度
+        int step = 5;
+        while (w / (Duration / step) < 56) step *= 2;
         for (double s = 0; s <= Duration; s += step)
         {
             double x = s / Duration * w;
-            context.DrawLine(tickPen, new Point(x, h / 2 - 12), new Point(x, h / 2 + 12));
+            context.DrawLine(_tickPen, new Point(x, trackY + 6), new Point(x, trackY + 11));
             var ft = new FormattedText(FormatTime(s), CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight, Typeface.Default, 10, Brushes.Gray);
-            context.DrawText(ft, new Point(x - ft.Width / 2, h / 2 + 14));
+                FlowDirection.LeftToRight, Typeface.Default, 10, _labelBrush);
+            double lx = Math.Clamp(x - ft.Width / 2, 0, Math.Max(0, w - ft.Width));
+            context.DrawText(ft, new Point(lx, trackY + 13));
         }
 
         // 事件标记（连接突增）
         if (_markers is not null)
         {
-            var markerPen = new Pen(Brushes.OrangeRed, 2);
             foreach (var m in _markers)
             {
                 double s = (m.Ts - _startTime).TotalSeconds;
                 if (s < 0 || s > Duration) continue;
                 double x = s / Duration * w;
-                context.DrawLine(markerPen, new Point(x, 0), new Point(x, h / 2 - 12));
+                double barH = Math.Min(16, 5 + m.Connects * 1.2);
+                context.DrawLine(_markerPen, new Point(x, trackY - 4 - barH), new Point(x, trackY - 4));
             }
         }
 
+        // 悬停预览线与时间
+        if (_hoverX is { } hx && hx >= 0 && hx <= w)
+        {
+            context.DrawLine(_hoverPen, new Point(hx, 2), new Point(hx, trackY + 8));
+            double hs = hx / w * Duration;
+            var hft = new FormattedText(FormatTime(hs), CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight, Typeface.Default, 10, _labelBrush);
+            double tx = Math.Clamp(hx + 6, 2, Math.Max(2, w - hft.Width - 2));
+            context.DrawText(hft, new Point(tx, 2));
+        }
+
         // 播放头
-        double px = Position / Duration * w;
-        context.DrawLine(new Pen(Brushes.Red, 2), new Point(px, 0), new Point(px, h));
+        context.DrawLine(_playheadPen, new Point(px, 2), new Point(px, h - 2));
+        context.DrawEllipse(_playheadBrush, null, new Point(px, trackY), 5, 5);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         _dragging = true;
         e.Pointer.Capture(this);
+        Focus();
         SeekTo(e);
         e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
+        _hoverX = e.GetPosition(this).X;
         if (_dragging) SeekTo(e);
+        else InvalidateVisual();
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _hoverX = null;
+        InvalidateVisual();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)

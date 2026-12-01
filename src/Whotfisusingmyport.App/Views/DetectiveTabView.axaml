@@ -1,0 +1,279 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Whotfisusingmyport.App.Views.DetectiveTabView">
+
+  <DockPanel>
+    <!-- Top Query Bar (flat Metro strip, hairline bottom) -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="16,10">
+      <Grid ColumnDefinitions="340,Auto,Auto,*" ColumnSpacing="8">
+        <TextBox x:Name="PortBox" Grid.Column="0" Classes="flat"
+                 Watermark="{Binding L10n.DetectiveRangeWatermark}"
+                 Text="{Binding PortInput}"
+                 KeyDown="OnPortKeyDown" />
+        <Button Grid.Column="1" Classes="accent"
+                Content="{Binding L10n.DetectiveQuery}"
+                Command="{Binding QueryCommand}" />
+        <Button Grid.Column="2" Classes="tonal"
+                Content="{Binding L10n.DetectiveDevCheck}"
+                Command="{Binding DevPortsCheckCommand}" />
+
+        <!-- Compact quick common dev ports & range pills -->
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4"
+                    VerticalAlignment="Center" Margin="6,0,0,0">
+          <Button Classes="flat" Content=":80" Tag="80" Click="OnQuickPortClick" Padding="8,4" />
+          <Button Classes="flat" Content=":443" Tag="443" Click="OnQuickPortClick" Padding="8,4" />
+          <Button Classes="flat" Content=":3000" Tag="3000" Click="OnQuickPortClick" Padding="8,4" />
+          <Button Classes="flat" Content=":5173" Tag="5173" Click="OnQuickPortClick" Padding="8,4" />
+          <Button Classes="flat" Content=":8080" Tag="8080" Click="OnQuickPortClick" Padding="8,4" />
+          <Button Classes="flat" Content="8000-8010" Tag="8000-8010" Click="OnQuickPortClick" Padding="8,4" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid>
+      <!-- Single-Port / Idle Flat Metro Diagnostic Report -->
+      <ScrollViewer Padding="24,18" IsVisible="{Binding !IsBatchMode}">
+        <StackPanel Spacing="18" MaxWidth="980" HorizontalAlignment="Left">
+          <!-- Verdict Header (no box border, pure typography + left accent bar) -->
+          <Grid ColumnDefinitions="4,*" ColumnSpacing="14">
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppAccent}"
+                    IsVisible="{Binding IsIdleTone}" />
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppDanger}"
+                    IsVisible="{Binding IsBusyTone}" />
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppWarn}"
+                    IsVisible="{Binding IsWarnTone}" />
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppListen}"
+                    IsVisible="{Binding IsFreeTone}" />
+
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="{Binding VerdictTitle}"
+                         FontSize="22" FontWeight="Light"
+                         Foreground="{DynamicResource AppTextPrimary}" />
+              <TextBlock Text="{Binding VerdictSub}"
+                         FontSize="12.5"
+                         Foreground="{DynamicResource AppTextSecondary}" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Warnings (subtle tonal strips, zero outer border) -->
+          <Border IsVisible="{Binding HasExcludedWarning}"
+                  Background="{DynamicResource AppWarnBg}"
+                  Padding="14,10" CornerRadius="4">
+            <TextBlock Text="{Binding ExcludedWarning}"
+                       Foreground="{DynamicResource AppWarn}"
+                       TextWrapping="Wrap" FontSize="12.5" />
+          </Border>
+
+          <Border IsVisible="{Binding HasTimeWaitNotice}"
+                  Background="{DynamicResource AppEstabBg}"
+                  Padding="14,10" CornerRadius="4">
+            <TextBlock Text="{Binding TimeWaitNotice}"
+                       Foreground="{DynamicResource AppEstab}"
+                       TextWrapping="Wrap" FontSize="12.5" />
+          </Border>
+
+          <!-- Single-Port Results Body -->
+          <StackPanel IsVisible="{Binding IsSingleMode}" Spacing="20">
+            <!-- Listeners Section -->
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ListenersHeader}" Classes="section-title" />
+              <Border Height="1" Background="{DynamicResource AppHairline}" />
+              <TextBlock Text="{Binding L10n.DetectiveNoListener}"
+                         IsVisible="{Binding HasNoListeners}"
+                         Foreground="{DynamicResource AppTextMuted}" FontSize="12.5" />
+              <ItemsControl ItemsSource="{Binding Listeners}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="64,220,90,*" Margin="0,4" ColumnSpacing="12">
+                      <TextBlock Grid.Column="0" Text="{Binding Protocol}"
+                                 FontWeight="SemiBold" Foreground="{DynamicResource AppListen}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Endpoint}"
+                                 FontFamily="Consolas, Cascadia Mono, monospace"
+                                 Foreground="{DynamicResource AppTextPrimary}" />
+                      <TextBlock Grid.Column="2" Text="{Binding IpVersion}"
+                                 Foreground="{DynamicResource AppTextMuted}" />
+                      <TextBlock Grid.Column="3" Text="{Binding Pid, StringFormat='PID {0}'}"
+                                 Foreground="{DynamicResource AppTextSecondary}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- Processes Section -->
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding L10n.DetectiveProcs}" Classes="section-title" />
+              <Border Height="1" Background="{DynamicResource AppHairline}" />
+              <ItemsControl ItemsSource="{Binding Processes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,10" ColumnSpacing="16">
+                      <StackPanel Grid.Column="0" Spacing="3">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AppTextPrimary}" />
+                          <TextBlock Text="{Binding Pid, StringFormat='PID {0}'}"
+                                     VerticalAlignment="Center"
+                                     Foreground="{DynamicResource AppAccent}" FontSize="12.5" />
+                          <TextBlock Text="{Binding Services}"
+                                     VerticalAlignment="Center"
+                                     Foreground="{DynamicResource AppListen}" FontSize="12" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ParentChain}"
+                                   IsVisible="{Binding HasParentChain}"
+                                   FontFamily="Consolas, Cascadia Mono, monospace" FontSize="11.5"
+                                   Foreground="{DynamicResource AppAccent}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Path}"
+                                   FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12"
+                                   Foreground="{DynamicResource AppTextSecondary}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding CommandLine}"
+                                   IsVisible="{Binding CommandLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontFamily="Consolas, Cascadia Mono, monospace" FontSize="11.5"
+                                   Foreground="{DynamicResource AppTextMuted}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                        <Button Classes="tonal" Content="{Binding $parent[UserControl].DataContext.L10n.CtxOpenFolder}"
+                                IsVisible="{Binding HasPath}"
+                                Tag="{Binding Path}" Click="OnOpenFolderClick" />
+                        <Button Classes="danger" Content="{Binding $parent[UserControl].DataContext.L10n.CtxKillProc}"
+                                IsVisible="{Binding CanKill}"
+                                Tag="{Binding}" Click="OnKillProcessClick" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- Related Connections Section -->
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ConnectionsHeader}" Classes="section-title" />
+              <Border Height="1" Background="{DynamicResource AppHairline}" />
+              <DataGrid ItemsSource="{Binding Connections}" MaxHeight="280"
+                        AutoGenerateColumns="False" IsReadOnly="True"
+                        CanUserResizeColumns="True" CanUserSortColumns="True"
+                        GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="{Binding $parent[UserControl].DataContext.L10n.ColProtocol}" Binding="{Binding Protocol}" Width="68" />
+                  <DataGridTextColumn Header="{Binding $parent[UserControl].DataContext.L10n.ColState}" Binding="{Binding State}" Width="120" />
+                  <DataGridTextColumn Header="{Binding $parent[UserControl].DataContext.L10n.ColLocalAddr}" Binding="{Binding Local}" Width="180" />
+                  <DataGridTextColumn Header="{Binding $parent[UserControl].DataContext.L10n.ColRemote}" Binding="{Binding Remote}" Width="*" />
+                  <DataGridTextColumn Header="{Binding $parent[UserControl].DataContext.L10n.ColPid}" Binding="{Binding Pid}" Width="80" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Batch Health Check View (flat Metro, edge-to-edge DataGrid, NO cards) -->
+      <DockPanel IsVisible="{Binding IsBatchMode}">
+        <!-- Summary Header Strip -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource AppSurfaceBg}"
+                BorderBrush="{DynamicResource AppHairline}"
+                BorderThickness="0,0,0,1"
+                Padding="20,12">
+          <Grid ColumnDefinitions="4,*" ColumnSpacing="14">
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppDanger}"
+                    IsVisible="{Binding IsBusyTone}" />
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppWarn}"
+                    IsVisible="{Binding IsWarnTone}" />
+            <Border Grid.Column="0" CornerRadius="2"
+                    Background="{DynamicResource AppListen}"
+                    IsVisible="{Binding IsFreeTone}" />
+
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Text="{Binding VerdictTitle}"
+                         FontSize="17" FontWeight="Light"
+                         Foreground="{DynamicResource AppTextPrimary}" />
+              <TextBlock Text="{Binding VerdictSub}"
+                         FontSize="12"
+                         Foreground="{DynamicResource AppTextSecondary}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Edge-to-Edge Batch Results DataGrid -->
+        <DataGrid x:Name="BatchGrid"
+                  ItemsSource="{Binding BatchItems}"
+                  AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserResizeColumns="True" CanUserSortColumns="True"
+                  GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                  DoubleTapped="OnBatchGridDoubleTapped">
+          <DataGrid.ContextMenu>
+            <ContextMenu Opening="OnBatchContextMenuOpening">
+              <MenuItem x:Name="BatchInspectMenuItem"
+                        Header="{Binding L10n.CtxDetective}"
+                        Click="OnBatchInspectMenuClick" />
+              <Separator />
+              <MenuItem x:Name="BatchKillMenuItem"
+                        Header="{Binding L10n.CtxKillProc}"
+                        Click="OnBatchKillMenuClick"
+                        Foreground="{DynamicResource AppDanger}" />
+            </ContextMenu>
+          </DataGrid.ContextMenu>
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Header="{Binding L10n.DetectiveColStatus}" Width="114" SortMemberPath="StatusText">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Grid VerticalAlignment="Center" Margin="10,0">
+                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" FontSize="12"
+                               Foreground="{DynamicResource AppListen}"
+                               IsVisible="{Binding IsFree}" />
+                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" FontSize="12"
+                               Foreground="{DynamicResource AppDanger}"
+                               IsVisible="{Binding IsBusy}" />
+                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" FontSize="12"
+                               Foreground="{DynamicResource AppWarn}"
+                               IsVisible="{Binding IsWarn}" />
+                  </Grid>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <DataGridTextColumn Header="{Binding L10n.ColLocalPort}"
+                                Binding="{Binding PortDisplay}"
+                                Width="148"
+                                SortMemberPath="Port" />
+            <DataGridTextColumn Header="{Binding L10n.ColProtocol}"
+                                Binding="{Binding Protocols}"
+                                Width="92" />
+            <DataGridTextColumn Header="{Binding L10n.ColProcess}"
+                                Binding="{Binding OwnerDisplay}"
+                                Width="230" />
+            <DataGridTextColumn Header="{Binding L10n.DetectiveColDetail}"
+                                Binding="{Binding DetailText}"
+                                Width="*" />
+
+            <DataGridTemplateColumn Width="74">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Classes="flat"
+                          Content="{Binding $parent[UserControl].DataContext.L10n.DetectiveQuery}"
+                          Tag="{Binding Port}"
+                          Click="OnBatchInspectRowClick"
+                          Padding="8,2" FontSize="11.5"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

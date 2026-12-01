@@ -16,10 +16,12 @@ public sealed class RecordingFileItem
 }
 
 /// <summary>录制文件管理：浏览/回放/删除。</summary>
-public sealed class RecordingsWindowViewModel : ObservableObject
+public sealed class RecordingsWindowViewModel : ObservableObject, IDisposable
 {
     private string _dirText = "";
+    private string _lastDir = "";
     private RecordingFileItem? _selected;
+    private readonly Action _langHandler;
 
     public ObservableCollection<RecordingFileItem> Items { get; } = new();
 
@@ -42,13 +44,13 @@ public sealed class RecordingsWindowViewModel : ObservableObject
         RefreshCommand = new RelayCommand(Refresh);
         Refresh();
 
-        Localization.Instance.LanguageChanged += () =>
+        _langHandler = () =>
         {
-            if (Directory.Exists(_lastDir)) DirText = string.Format(Localization.Instance.Get("recs_dir_text"), _lastDir);
+            if (!string.IsNullOrEmpty(_lastDir))
+                DirText = string.Format(Localization.Instance.Get("recs_dir_text"), _lastDir);
         };
+        Localization.Instance.LanguageChanged += _langHandler;
     }
-
-    private string _lastDir = "";
 
     public void Refresh()
     {
@@ -67,5 +69,10 @@ public sealed class RecordingsWindowViewModel : ObservableObject
                 Items.Add(new RecordingFileItem { Path = f, Size = fi.Length, Modified = fi.LastWriteTime });
             }
         }
+    }
+
+    public void Dispose()
+    {
+        Localization.Instance.LanguageChanged -= _langHandler;
     }
 }

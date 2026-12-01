@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Whotfisusingmyport.App.Controls"
+             x:Class="Whotfisusingmyport.App.Views.TopologyTabView">
+
+  <DockPanel>
+    <!-- Flat Metro/Fiddler Toolbar -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+        <Button Grid.Column="0" Classes="tonal" Content="{Binding L10n.Refresh}" Command="{Binding RefreshCommand}" />
+
+        <!-- Layout Mode -->
+        <ComboBox Grid.Column="1" Classes="flat" Width="118"
+                  ItemsSource="{Binding LayoutNames}"
+                  SelectedIndex="{Binding LayoutIndex, Mode=TwoWay}" />
+
+        <!-- Aggregate Mode -->
+        <ComboBox Grid.Column="2" Classes="flat" Width="136"
+                  ItemsSource="{Binding ModeNames}"
+                  SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" />
+
+        <!-- Filter Chips -->
+        <ToggleButton Grid.Column="3" Classes="chip"
+                      Content="{Binding L10n.ReplayShowExt}"
+                      IsChecked="{Binding ShowExternal, Mode=TwoWay}" />
+        <ToggleButton Grid.Column="4" Classes="chip"
+                      Content="{Binding L10n.ReplayFoldSys}"
+                      IsChecked="{Binding FoldSystem, Mode=TwoWay}" />
+
+        <!-- Search & Locate -->
+        <TextBox Grid.Column="5" Classes="flat" MaxWidth="260" HorizontalAlignment="Left"
+                 Watermark="{Binding L10n.TopoSearch}"
+                 Text="{Binding SearchQuery, Mode=TwoWay}"
+                 KeyDown="OnSearchKeyDown" />
+
+        <!-- Zoom & Export Controls -->
+        <Button Grid.Column="6" Classes="flat" Content="−" Width="28" Click="OnZoomOutClick" />
+        <Button Grid.Column="7" Classes="flat" Content="+" Width="28" Click="OnZoomInClick" />
+        <Button Grid.Column="8" Classes="tonal" Content="{Binding L10n.TopoFit}" Click="OnFitClick" />
+        <Button Grid.Column="9" Classes="tonal" Content="{Binding L10n.TopoExport}"
+                IsEnabled="{Binding Graph, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{Binding L10n.TopoExportPng}" Click="OnExportPngClick" />
+              <MenuItem Header="{Binding L10n.TopoExportSvg}" Click="OnExportSvgClick" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <TextBlock Grid.Column="10" VerticalAlignment="Center" Margin="6,0,4,0"
+                   Foreground="{DynamicResource AppTextMuted}" FontSize="11.5"
+                   Text="{Binding Status}" />
+      </Grid>
+    </Border>
+
+    <!-- Main Full-Bleed Skia Canvas + Flat Right-Side Node Inspector (zero cards!) -->
+    <Grid ColumnDefinitions="*,Auto">
+      <controls:TopologyView x:Name="TopologyCanvas" Grid.Column="0" />
+
+      <!-- Node Inspector Panel (hairline left rule, flat surface shift) -->
+      <Border Grid.Column="1" Width="290"
+              IsVisible="{Binding HasSelectedNode}"
+              Background="{DynamicResource AppSurfaceChrome}"
+              BorderBrush="{DynamicResource AppHairline}"
+              BorderThickness="1,0,0,0"
+              Padding="16,14">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <TextBlock Text="{Binding L10n.TopoInspectorTitle}" Classes="section-title" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="flat" Content="✕" Padding="6,2"
+                    Command="{Binding ClearSelectionCommand}" />
+          </Grid>
+
+          <!-- Bottom Actions -->
+          <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
+            <Border Height="1" Background="{DynamicResource AppHairline}" Margin="0,0,0,6" />
+            <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    IsVisible="{Binding CanInspectPort}"
+                    Content="{Binding L10n.CtxDetective}"
+                    Click="OnInspectPortClick" />
+            <Button Classes="tonal" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    IsVisible="{Binding CanOpenFolder}"
+                    Content="{Binding L10n.CtxOpenFolder}"
+                    Click="OnOpenFolderClick" />
+            <Button Classes="danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    IsVisible="{Binding CanKillSelected}"
+                    Content="{Binding L10n.CtxKillProc}"
+                    Click="OnKillProcessClick" />
+          </StackPanel>
+
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding SelectedLabel}" FontSize="17" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AppTextPrimary}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SelectedKindText}" FontSize="12"
+                           Foreground="{DynamicResource AppAccent}" />
+              </StackPanel>
+
+              <Border Height="1" Background="{DynamicResource AppHairline}" />
+
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding L10n.TopoInspectorWeight}" Classes="metric-label" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="PID" Classes="metric-label" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding SelectedWeight}" FontSize="18" FontWeight="Light"
+                           Foreground="{DynamicResource AppTextPrimary}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedPidText}" FontSize="14" VerticalAlignment="Bottom"
+                           Foreground="{DynamicResource AppTextSecondary}" />
+              </Grid>
+
+              <StackPanel Spacing="3" IsVisible="{Binding SelectedGroupText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding L10n.TopoInspectorGroup}" Classes="section-title" />
+                <TextBlock Text="{Binding SelectedGroupText}" Foreground="{DynamicResource AppTextPrimary}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <StackPanel Spacing="3" IsVisible="{Binding SelectedServices, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding L10n.ColService}" Classes="section-title" />
+                <TextBlock Text="{Binding SelectedServices}" Foreground="{DynamicResource AppListen}" TextWrapping="Wrap" FontSize="12" />
+              </StackPanel>
+
+              <StackPanel Spacing="3" IsVisible="{Binding SelectedPathDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding L10n.ColPath}" Classes="section-title" />
+                <TextBlock Text="{Binding SelectedPathDisplay}" FontFamily="Consolas, Cascadia Mono, monospace"
+                           FontSize="11.5" Foreground="{DynamicResource AppTextSecondary}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <StackPanel Spacing="3" IsVisible="{Binding SelectedCommandLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="CMD" Classes="section-title" />
+                <TextBlock Text="{Binding SelectedCommandLine}" FontFamily="Consolas, Cascadia Mono, monospace"
+                           FontSize="11" Foreground="{DynamicResource AppTextMuted}" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

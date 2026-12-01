@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Whotfisusingmyport.App.Views.ConfirmDialog"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppSurfaceElevated}">
+
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto" Margin="24,20,24,20" RowSpacing="14">
+    <!-- Title -->
+    <TextBlock x:Name="TitleText" Grid.Row="0"
+               FontSize="17" FontWeight="SemiBold"
+               Foreground="{DynamicResource AppTextPrimary}" />
+
+    <!-- Optional Danger Banner (flat tonal strip, no heavy border) -->
+    <Border x:Name="WarningBanner" Grid.Row="1" IsVisible="False"
+            Background="{DynamicResource AppDangerBg}"
+            Padding="12,10" CornerRadius="4">
+      <TextBlock x:Name="WarningText"
+                 Foreground="{DynamicResource AppDanger}"
+                 FontWeight="Medium" FontSize="12.5"
+                 TextWrapping="Wrap" />
+    </Border>
+
+    <!-- Message + optional checkbox -->
+    <StackPanel Grid.Row="2" Spacing="10">
+      <TextBlock x:Name="MessageText"
+                 Foreground="{DynamicResource AppTextSecondary}"
+                 FontSize="13" LineHeight="20"
+                 TextWrapping="Wrap" />
+      <CheckBox x:Name="OptionCheck" IsVisible="False"
+                Foreground="{DynamicResource AppTextPrimary}"
+                FontSize="12.5" />
+    </StackPanel>
+
+    <!-- Actions -->
+    <StackPanel Grid.Row="3" Orientation="Horizontal"
+                HorizontalAlignment="Right" Spacing="10" Margin="0,6,0,0">
+      <Button x:Name="CancelBtn" Classes="tonal" Click="OnCancelClick" />
+      <Button x:Name="ConfirmBtn" Classes="danger" Click="OnConfirmClick" />
+    </StackPanel>
+  </Grid>
+</Window>

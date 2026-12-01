@@ -37,7 +37,8 @@ public sealed record ProcessDetail(
     string Name,
     string? Path,
     string? CommandLine,
-    DateTime? StartTime);
+    DateTime? StartTime,
+    int? ParentPid = null);
 
 /// <summary>端口区间（Windows 动态保留段）。</summary>
 public sealed record PortRange(int Start, int End);

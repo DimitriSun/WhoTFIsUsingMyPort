@@ -13,18 +13,32 @@ public sealed class PortReport
     public required IReadOnlyList<string> Services { get; init; }
     public required PortRange? ExcludedRange { get; init; }
     public required bool InTimeWait { get; init; }
+    public IReadOnlyList<ExcludedPortEntry> ExcludedEntries { get; init; } = Array.Empty<ExcludedPortEntry>();
 }
 
 /// <summary>端口侦探：输入端口号 → 一次说清监听者/进程/服务/保留段/TIME_WAIT。</summary>
 public sealed class PortReportService
 {
-    private readonly PortCollector _collector = new();
-    private readonly ServiceMapper _services = new();
+    private readonly PortCollector _collector;
+    private readonly ServiceMapper _services;
     private readonly ExcludedPortRangeProvider _ranges = new();
+
+    public PortReportService(PortCollector? collector = null, ServiceMapper? services = null)
+    {
+        _collector = collector ?? new PortCollector();
+        _services = services ?? new ServiceMapper();
+    }
+
+    public PortCollector Collector => _collector;
+    public ExcludedPortRangeProvider ExcludedRanges => _ranges;
 
     public PortReport Build(int port)
     {
-        var snap = _collector.Capture();
+        return BuildFromSnapshot(_collector.Capture(), port);
+    }
+
+    public PortReport BuildFromSnapshot(PortSnapshot snap, int port)
+    {
         _services.RefreshIfStale();
         _ranges.RefreshIfStale();
 
@@ -44,6 +58,9 @@ public sealed class PortReportService
             .ToList();
 
         var svc = pids.SelectMany(p => _services.ForPid(p)).Distinct().ToList();
+        var excludedEntries = _ranges.Entries
+            .Where(e => port >= e.Start && port <= e.End)
+            .ToList();
 
         return new PortReport
         {
@@ -54,6 +71,7 @@ public sealed class PortReportService
             Services = svc,
             ExcludedRange = _ranges.Ranges.FirstOrDefault(r => port >= r.Start && port <= r.End),
             InTimeWait = conns.Any(c => c.State == "TIME_WAIT"),
+            ExcludedEntries = excludedEntries,
         };
     }
 }

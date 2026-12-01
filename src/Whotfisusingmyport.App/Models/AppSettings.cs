@@ -11,6 +11,15 @@ public sealed class AppSettings
     /// <summary>界面语言："zh" 或 "en"。</summary>
     public string Language { get; set; } = "zh";
 
+    /// <summary>主题："dark" 或 "light"。</summary>
+    public string Theme { get; set; } = "dark";
+
+    /// <summary>关闭/最小化时是否隐藏到系统托盘以保持后台录制。</summary>
+    public bool MinimizeToTray { get; set; } = true;
+
+    /// <summary>默认拓扑布局："layered" | "grouped" | "force"。</summary>
+    public string DefaultLayout { get; set; } = "layered";
+
     private static string SettingsPath => Path.Combine(AppContext.BaseDirectory, "settings.json");
 
     public static AppSettings Load()

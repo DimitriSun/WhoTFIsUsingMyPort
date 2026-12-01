@@ -19,6 +19,9 @@ public enum AggregateMode
     RemoteNet,
 }
 
+/// <summary>拓扑图本地化标签（供 UI 注入系统服务/外网显示名称）。</summary>
+public sealed record TopologyLabels(string SystemService = "System", string External = "External");
+
 public sealed class TopoNode
 {
     public required string Id { get; init; }
@@ -35,6 +38,21 @@ public sealed class TopoNode
 
     /// <summary>组显示名（如进程名）。</summary>
     public string? GroupLabel { get; set; }
+
+    /// <summary>代表性进程 PID（折叠系统桶或外网节点为 null）。</summary>
+    public int? Pid { get; set; }
+
+    /// <summary>关联监听端口号。</summary>
+    public int? Port { get; set; }
+
+    /// <summary>关联协议（tcp / udp）。</summary>
+    public string? Protocol { get; set; }
+
+    /// <summary>进程可执行文件完整路径。</summary>
+    public string? ProcessPath { get; set; }
+
+    /// <summary>聚合到本节点下的子项数（如进程实例数或远端 IP 数）。</summary>
+    public int ChildCount { get; set; }
 }
 
 public sealed class TopoEdge

@@ -1,0 +1,333 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Material Design 3 Cool-Tonal + Windows Metro Flat Design System
+    - Zero-card philosophy: structure defined by tonal surface shifts, typography hierarchy,
+      generous spacing, and 1px hairline rules instead of heavy bordered/shadowed cards.
+    - Cool color temperature across both Dark and Light themes.
+  -->
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <!-- Nordic Carbon Graphite Surfaces (pure cool-neutral, zero purple/indigo cast) -->
+          <Color x:Key="AppSurfaceBgColor">#141517</Color>
+          <Color x:Key="AppSurfaceChromeColor">#1B1D20</Color>
+          <Color x:Key="AppSurfaceSubtleColor">#23262A</Color>
+          <Color x:Key="AppSurfaceHoverColor">#2B2F35</Color>
+          <Color x:Key="AppSurfaceSelectedColor">#27323F</Color>
+          <Color x:Key="AppSurfaceElevatedColor">#202226</Color>
+          <Color x:Key="AppHairlineColor">#2E3238</Color>
+
+          <!-- Typography -->
+          <Color x:Key="AppTextPrimaryColor">#EAECEF</Color>
+          <Color x:Key="AppTextSecondaryColor">#A0A6B0</Color>
+          <Color x:Key="AppTextMutedColor">#6E747E</Color>
+
+          <!-- Architectural Steel Accent & Low-Saturation Instrument Semantics -->
+          <Color x:Key="AppAccentColor">#7DA7D9</Color>
+          <Color x:Key="AppAccentFillColor">#3A6EA5</Color>
+          <Color x:Key="AppAccentHoverColor">#4B81B8</Color>
+          <Color x:Key="AppAccentMutedColor">#223142</Color>
+          <Color x:Key="AppAccentTextColor">#F5F7FA</Color>
+
+          <Color x:Key="AppListenColor">#6BBF8A</Color>
+          <Color x:Key="AppListenBgColor">#1B2B22</Color>
+          <Color x:Key="AppEstabColor">#7DA7D9</Color>
+          <Color x:Key="AppEstabBgColor">#1E2B3A</Color>
+          <Color x:Key="AppWarnColor">#D4A359</Color>
+          <Color x:Key="AppWarnBgColor">#2E261A</Color>
+          <Color x:Key="AppDangerColor">#D66B6B</Color>
+          <Color x:Key="AppDangerBgColor">#331F21</Color>
+          <Color x:Key="AppUdpColor">#8FA8BE</Color>
+          <Color x:Key="AppUdpBgColor">#202A33</Color>
+
+          <SolidColorBrush x:Key="AppSurfaceBg" Color="{StaticResource AppSurfaceBgColor}" />
+          <SolidColorBrush x:Key="AppSurfaceChrome" Color="{StaticResource AppSurfaceChromeColor}" />
+          <SolidColorBrush x:Key="AppSurfaceSubtle" Color="{StaticResource AppSurfaceSubtleColor}" />
+          <SolidColorBrush x:Key="AppSurfaceHover" Color="{StaticResource AppSurfaceHoverColor}" />
+          <SolidColorBrush x:Key="AppSurfaceSelected" Color="{StaticResource AppSurfaceSelectedColor}" />
+          <SolidColorBrush x:Key="AppSurfaceElevated" Color="{StaticResource AppSurfaceElevatedColor}" />
+          <SolidColorBrush x:Key="AppHairline" Color="{StaticResource AppHairlineColor}" />
+
+          <SolidColorBrush x:Key="AppTextPrimary" Color="{StaticResource AppTextPrimaryColor}" />
+          <SolidColorBrush x:Key="AppTextSecondary" Color="{StaticResource AppTextSecondaryColor}" />
+          <SolidColorBrush x:Key="AppTextMuted" Color="{StaticResource AppTextMutedColor}" />
+
+          <SolidColorBrush x:Key="AppAccent" Color="{StaticResource AppAccentColor}" />
+          <SolidColorBrush x:Key="AppAccentFill" Color="{StaticResource AppAccentFillColor}" />
+          <SolidColorBrush x:Key="AppAccentHover" Color="{StaticResource AppAccentHoverColor}" />
+          <SolidColorBrush x:Key="AppAccentMuted" Color="{StaticResource AppAccentMutedColor}" />
+          <SolidColorBrush x:Key="AppAccentText" Color="{StaticResource AppAccentTextColor}" />
+
+          <SolidColorBrush x:Key="AppListen" Color="{StaticResource AppListenColor}" />
+          <SolidColorBrush x:Key="AppListenBg" Color="{StaticResource AppListenBgColor}" />
+          <SolidColorBrush x:Key="AppEstab" Color="{StaticResource AppEstabColor}" />
+          <SolidColorBrush x:Key="AppEstabBg" Color="{StaticResource AppEstabBgColor}" />
+          <SolidColorBrush x:Key="AppWarn" Color="{StaticResource AppWarnColor}" />
+          <SolidColorBrush x:Key="AppWarnBg" Color="{StaticResource AppWarnBgColor}" />
+          <SolidColorBrush x:Key="AppDanger" Color="{StaticResource AppDangerColor}" />
+          <SolidColorBrush x:Key="AppDangerBg" Color="{StaticResource AppDangerBgColor}" />
+          <SolidColorBrush x:Key="AppUdp" Color="{StaticResource AppUdpColor}" />
+          <SolidColorBrush x:Key="AppUdpBg" Color="{StaticResource AppUdpBgColor}" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Light">
+          <!-- Crisp Architectural Paper & Anodized Aluminum Surfaces -->
+          <Color x:Key="AppSurfaceBgColor">#FAFAFB</Color>
+          <Color x:Key="AppSurfaceChromeColor">#F1F2F4</Color>
+          <Color x:Key="AppSurfaceSubtleColor">#E7E9ED</Color>
+          <Color x:Key="AppSurfaceHoverColor">#DFE2E8</Color>
+          <Color x:Key="AppSurfaceSelectedColor">#DCE6F2</Color>
+          <Color x:Key="AppSurfaceElevatedColor">#FFFFFF</Color>
+          <Color x:Key="AppHairlineColor">#D6D9DF</Color>
+
+          <!-- Typography -->
+          <Color x:Key="AppTextPrimaryColor">#181A1E</Color>
+          <Color x:Key="AppTextSecondaryColor">#525864</Color>
+          <Color x:Key="AppTextMutedColor">#7B828F</Color>
+
+          <!-- Prussian Steel Accent & Restrained Semantics -->
+          <Color x:Key="AppAccentColor">#2B5B8C</Color>
+          <Color x:Key="AppAccentFillColor">#2B5B8C</Color>
+          <Color x:Key="AppAccentHoverColor">#224A73</Color>
+          <Color x:Key="AppAccentMutedColor">#DCE6F2</Color>
+          <Color x:Key="AppAccentTextColor">#FFFFFF</Color>
+
+          <Color x:Key="AppListenColor">#2E7D52</Color>
+          <Color x:Key="AppListenBgColor">#E2F2E9</Color>
+          <Color x:Key="AppEstabColor">#2B5B8C</Color>
+          <Color x:Key="AppEstabBgColor">#DCE6F2</Color>
+          <Color x:Key="AppWarnColor">#A66D1F</Color>
+          <Color x:Key="AppWarnBgColor">#F8EEDB</Color>
+          <Color x:Key="AppDangerColor">#B83B3B</Color>
+          <Color x:Key="AppDangerBgColor">#F8E2E2</Color>
+          <Color x:Key="AppUdpColor">#4E6E8A</Color>
+          <Color x:Key="AppUdpBgColor">#E3ECF3</Color>
+
+          <SolidColorBrush x:Key="AppSurfaceBg" Color="{StaticResource AppSurfaceBgColor}" />
+          <SolidColorBrush x:Key="AppSurfaceChrome" Color="{StaticResource AppSurfaceChromeColor}" />
+          <SolidColorBrush x:Key="AppSurfaceSubtle" Color="{StaticResource AppSurfaceSubtleColor}" />
+          <SolidColorBrush x:Key="AppSurfaceHover" Color="{StaticResource AppSurfaceHoverColor}" />
+          <SolidColorBrush x:Key="AppSurfaceSelected" Color="{StaticResource AppSurfaceSelectedColor}" />
+          <SolidColorBrush x:Key="AppSurfaceElevated" Color="{StaticResource AppSurfaceElevatedColor}" />
+          <SolidColorBrush x:Key="AppHairline" Color="{StaticResource AppHairlineColor}" />
+
+          <SolidColorBrush x:Key="AppTextPrimary" Color="{StaticResource AppTextPrimaryColor}" />
+          <SolidColorBrush x:Key="AppTextSecondary" Color="{StaticResource AppTextSecondaryColor}" />
+          <SolidColorBrush x:Key="AppTextMuted" Color="{StaticResource AppTextMutedColor}" />
+
+          <SolidColorBrush x:Key="AppAccent" Color="{StaticResource AppAccentColor}" />
+          <SolidColorBrush x:Key="AppAccentFill" Color="{StaticResource AppAccentFillColor}" />
+          <SolidColorBrush x:Key="AppAccentHover" Color="{StaticResource AppAccentHoverColor}" />
+          <SolidColorBrush x:Key="AppAccentMuted" Color="{StaticResource AppAccentMutedColor}" />
+          <SolidColorBrush x:Key="AppAccentText" Color="{StaticResource AppAccentTextColor}" />
+
+          <SolidColorBrush x:Key="AppListen" Color="{StaticResource AppListenColor}" />
+          <SolidColorBrush x:Key="AppListenBg" Color="{StaticResource AppListenBgColor}" />
+          <SolidColorBrush x:Key="AppEstab" Color="{StaticResource AppEstabColor}" />
+          <SolidColorBrush x:Key="AppEstabBg" Color="{StaticResource AppEstabBgColor}" />
+          <SolidColorBrush x:Key="AppWarn" Color="{StaticResource AppWarnColor}" />
+          <SolidColorBrush x:Key="AppWarnBg" Color="{StaticResource AppWarnBgColor}" />
+          <SolidColorBrush x:Key="AppDanger" Color="{StaticResource AppDangerColor}" />
+          <SolidColorBrush x:Key="AppDangerBg" Color="{StaticResource AppDangerBgColor}" />
+          <SolidColorBrush x:Key="AppUdp" Color="{StaticResource AppUdpColor}" />
+          <SolidColorBrush x:Key="AppUdpBg" Color="{StaticResource AppUdpBgColor}" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- Window base -->
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceBg}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+
+  <!-- Flat Metro / MD3 Top Command Buttons (borderless tonal) -->
+  <Style Selector="Button.flat">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.flat:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceHover}" />
+  </Style>
+  <Style Selector="Button.flat:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceSelected}" />
+  </Style>
+
+  <!-- Tonal subtle button -->
+  <Style Selector="Button.tonal">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceSubtle}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.tonal:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceHover}" />
+  </Style>
+
+  <!-- Primary Accent button (MD3 Filled Flat) -->
+  <Style Selector="Button.accent">
+    <Setter Property="Background" Value="{DynamicResource AppAccentFill}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppAccentText}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AppAccentHover}" />
+  </Style>
+
+  <!-- Danger tonal button (Kill process / Delete / Stop recording) -->
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="{DynamicResource AppDangerBg}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppDanger}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Opacity" Value="0.88" />
+  </Style>
+
+  <!-- Metro/Fiddler Filter Chip ToggleButton (flat tonal, no card border) -->
+  <Style Selector="ToggleButton.chip">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ToggleButton.chip:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+  </Style>
+  <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AppAccentMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppAccent}" />
+  </Style>
+  <Style Selector="ToggleButton.chip:checked">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Metro Top Navigation Tab Strip (Fiddler-style, zero cards, bottom accent rule) -->
+  <Style Selector="RadioButton.navtab">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="Padding" Value="14,10,14,8" />
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.navtab:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceHover}" />
+  </Style>
+  <Style Selector="RadioButton.navtab:checked">
+    <Setter Property="Foreground" Value="{DynamicResource AppAccent}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AppAccent}" />
+  </Style>
+
+  <!-- Compact Flat TextBox (underline/tonal, no heavy border) -->
+  <Style Selector="TextBox.flat">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceSubtle}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AppHairline}" />
+    <Setter Property="CornerRadius" Value="3,3,0,0" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.flat:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AppAccent}" />
+  </Style>
+
+  <!-- Compact Flat ComboBox -->
+  <Style Selector="ComboBox.flat">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceSubtle}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="MinHeight" Value="30" />
+  </Style>
+
+  <!-- Edge-to-Edge Flat DataGrid (no outer box, clean horizontal hairline) -->
+  <Style Selector="DataGrid">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceBg}" />
+    <Setter Property="RowBackground" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource AppHairline}" />
+    <Setter Property="VerticalGridLinesBrush" Value="Transparent" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="RowHeight" Value="30" />
+  </Style>
+  <Style Selector="DataGridColumnHeader">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceChrome}" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="SeparatorBrush" Value="{DynamicResource AppHairline}" />
+  </Style>
+  <Style Selector="DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
+    <Setter Property="Fill" Value="{DynamicResource AppSurfaceHover}" />
+  </Style>
+  <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+    <Setter Property="Fill" Value="{DynamicResource AppSurfaceSelected}" />
+  </Style>
+
+  <!-- Clean Section Header Typography (Metro style: layout replaces borders) -->
+  <Style Selector="TextBlock.section-title">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextMuted}" />
+    <Setter Property="LetterSpacing" Value="0.8" />
+  </Style>
+  <Style Selector="TextBlock.metric-value">
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontWeight" Value="Light" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}" />
+  </Style>
+  <Style Selector="TextBlock.metric-label">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}" />
+  </Style>
+</Styles>

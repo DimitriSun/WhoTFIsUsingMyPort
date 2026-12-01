@@ -18,23 +18,30 @@ public sealed class TimelineMarker
 {
     public required DateTime Ts { get; init; }
     public required int Connects { get; init; }
-    public string Label => $"{Ts:HH:mm:ss} · {Connects} 新连接";
+    public string Label => $"{Ts:HH:mm:ss} · +{Connects}";
 }
 
 /// <summary>
 /// 回放引擎：基于录制文件（关键帧 + 增量事件）重建任意时刻的状态。
-/// 重建策略：取 t 之前最近关键帧为基线，按时间顺序应用 (基线, t] 的事件。
+/// 重建策略：二分查找 t 之前最近关键帧为基线，二分定位首条 > 基线的事件，
+/// 通过字典 O(1) 增量应用 (基线, t] 的事件。
 /// </summary>
 public sealed class ReplayEngine
 {
-    private readonly List<RecEvent> _events;
+    private readonly (DateTime Ts, RecEvent Ev)[] _sortedEvents;
+    private readonly RecEvent[] _events;
     private readonly List<(DateTime Ts, RecKeyframe K)> _keyframes;
     private readonly Dictionary<int, RecProcess> _procs = new();
     private readonly List<TimelineMarker> _markers;
 
     public ReplayEngine(RecordingFile file)
     {
-        _events = file.Events.OrderBy(e => ParseTs(e.Ts)).ToList();
+        _sortedEvents = file.Events
+            .Select(e => (Ts: ParseTs(e.Ts), Ev: e))
+            .OrderBy(x => x.Ts)
+            .ToArray();
+        _events = Array.ConvertAll(_sortedEvents, x => x.Ev);
+
         _keyframes = file.Keyframes
             .Select(k => (Ts: ParseTs(k.Ts), K: k))
             .OrderBy(x => x.Ts)
@@ -45,8 +52,9 @@ public sealed class ReplayEngine
             if (k.K.Procs is not null)
                 foreach (var p in k.K.Procs) _procs[p.Pid] = p;
 
-        _markers = _events.Where(e => e.Ty == "connect")
-            .GroupBy(e => ParseTs(e.Ts).Ticks / TimeSpan.TicksPerSecond)
+        _markers = _sortedEvents
+            .Where(x => x.Ev.Ty == "connect")
+            .GroupBy(x => x.Ts.Ticks / TimeSpan.TicksPerSecond)
             .Select(g => new TimelineMarker
             {
                 Ts = new DateTime(g.Key * TimeSpan.TicksPerSecond),
@@ -55,11 +63,21 @@ public sealed class ReplayEngine
             .Where(m => m.Connects >= 3)
             .ToList();
 
-        var first = _events.Count > 0 ? ParseTs(_events[0].Ts)
-            : _keyframes.Count > 0 ? _keyframes[0].Ts : DateTime.Now;
-        var last = _events.Count > 0 ? ParseTs(_events[^1].Ts) : first;
-        StartTime = first;
-        EndTime = last > first ? last : first;
+        DateTime? first = null;
+        DateTime? last = null;
+        if (_sortedEvents.Length > 0)
+        {
+            first = _sortedEvents[0].Ts;
+            last = _sortedEvents[^1].Ts;
+        }
+        if (_keyframes.Count > 0)
+        {
+            if (first is null || _keyframes[0].Ts < first.Value) first = _keyframes[0].Ts;
+            if (last is null || _keyframes[^1].Ts > last.Value) last = _keyframes[^1].Ts;
+        }
+
+        StartTime = first ?? DateTime.Now;
+        EndTime = last.HasValue && last.Value > StartTime ? last.Value : StartTime;
     }
 
     public DateTime StartTime { get; }
@@ -70,34 +88,43 @@ public sealed class ReplayEngine
     public ReplayState Reconstruct(DateTime t)
     {
         var state = new ReplayState { Ts = t };
+        var connMap = new Dictionary<(string, string, int, string, int, int), ConnectionInfo>();
+        var listenMap = new Dictionary<(string, string, int, int), ListenerInfo>();
         DateTime baseTs = DateTime.MinValue;
 
-        for (int i = _keyframes.Count - 1; i >= 0; i--)
+        int kfIdx = FindLatestKeyframeIndex(t);
+        if (kfIdx >= 0)
         {
-            if (_keyframes[i].Ts <= t)
+            var k = _keyframes[kfIdx];
+            baseTs = k.Ts;
+            if (k.K.Conns is not null)
             {
-                var k = _keyframes[i];
-                baseTs = k.Ts;
-                if (k.K.Conns is not null)
-                    foreach (var c in k.K.Conns) state.Connections.Add(ToConn(c));
-                if (k.K.Listeners is not null)
-                    foreach (var l in k.K.Listeners)
-                        state.Listeners.Add(new ListenerInfo(
-                            l.Proto == "udp" ? Protocol.Udp : Protocol.Tcp,
-                            IPAddress.Parse(l.Addr), l.Port, l.Pid, l.Addr.Contains(':')));
-                if (k.K.Procs is not null)
-                    foreach (var p in k.K.Procs) state.Processes[p.Pid] = ToProc(p);
-                break;
+                foreach (var c in k.K.Conns)
+                    connMap[ConnKeyOf(c)] = ToConn(c);
             }
+            if (k.K.Listeners is not null)
+            {
+                foreach (var l in k.K.Listeners)
+                {
+                    listenMap[(l.Proto, l.Addr, l.Port, l.Pid)] = new ListenerInfo(
+                        l.Proto == "udp" ? Protocol.Udp : Protocol.Tcp,
+                        IPAddress.Parse(l.Addr), l.Port, l.Pid, l.Addr.Contains(':'));
+                }
+            }
+            if (k.K.Procs is not null)
+                foreach (var p in k.K.Procs) state.Processes[p.Pid] = ToProc(p);
         }
 
-        foreach (var e in _events)
+        int startIdx = FindFirstEventAfter(baseTs);
+        for (int i = startIdx; i < _sortedEvents.Length; i++)
         {
-            var et = ParseTs(e.Ts);
-            if (et <= baseTs) continue;
+            var (et, e) = _sortedEvents[i];
             if (et > t) break;
-            Apply(state, e);
+            Apply(connMap, listenMap, e);
         }
+
+        state.Connections.AddRange(connMap.Values);
+        state.Listeners.AddRange(listenMap.Values);
 
         // 进程详情用"最后已知"补齐（P 行无时间戳，取最新）
         foreach (var (pid, p) in _procs)
@@ -107,36 +134,125 @@ public sealed class ReplayEngine
         return state;
     }
 
-    private static void Apply(ReplayState state, RecEvent e)
+    /// <summary>
+    /// 单次线性扫描时间轴，以 O(E + K) 采样连接数曲线，避免重复调用 Reconstruct。
+    /// </summary>
+    public IReadOnlyList<double> SampleConnectionCounts(int sampleCount)
+    {
+        if (sampleCount <= 0) return Array.Empty<double>();
+
+        var samples = new double[sampleCount];
+        var activeConns = new HashSet<(string, string, int, string, int, int)>();
+        long totalTicks = (EndTime - StartTime).Ticks;
+
+        int kfPtr = 0;
+        int evPtr = 0;
+
+        for (int s = 0; s < sampleCount; s++)
+        {
+            DateTime t = sampleCount == 1 || totalTicks <= 0
+                ? StartTime
+                : s == sampleCount - 1
+                    ? EndTime
+                    : StartTime.AddTicks((long)(totalTicks * (s / (double)(sampleCount - 1))));
+
+            int latestKf = -1;
+            while (kfPtr < _keyframes.Count && _keyframes[kfPtr].Ts <= t)
+            {
+                latestKf = kfPtr;
+                kfPtr++;
+            }
+
+            if (latestKf >= 0)
+            {
+                var k = _keyframes[latestKf];
+                activeConns.Clear();
+                if (k.K.Conns is not null)
+                {
+                    foreach (var c in k.K.Conns)
+                        activeConns.Add(ConnKeyOf(c));
+                }
+
+                while (evPtr < _sortedEvents.Length && _sortedEvents[evPtr].Ts <= k.Ts)
+                    evPtr++;
+            }
+
+            while (evPtr < _sortedEvents.Length && _sortedEvents[evPtr].Ts <= t)
+            {
+                var e = _sortedEvents[evPtr].Ev;
+                if (e.Ty == "connect")
+                    activeConns.Add(ConnKeyOf(e));
+                else if (e.Ty == "close")
+                    activeConns.Remove(ConnKeyOf(e));
+                evPtr++;
+            }
+
+            samples[s] = activeConns.Count;
+        }
+
+        return samples;
+    }
+
+    private int FindLatestKeyframeIndex(DateTime t)
+    {
+        int lo = 0, hi = _keyframes.Count - 1, ans = -1;
+        while (lo <= hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            if (_keyframes[mid].Ts <= t)
+            {
+                ans = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+        return ans;
+    }
+
+    private int FindFirstEventAfter(DateTime baseTs)
+    {
+        int lo = 0, hi = _sortedEvents.Length;
+        while (lo < hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            if (_sortedEvents[mid].Ts <= baseTs)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        return lo;
+    }
+
+    private static void Apply(
+        Dictionary<(string, string, int, string, int, int), ConnectionInfo> connMap,
+        Dictionary<(string, string, int, int), ListenerInfo> listenMap,
+        RecEvent e)
     {
         switch (e.Ty)
         {
             case "connect":
             {
-                var key = ConnKeyOf(e);
-                if (!state.Connections.Any(c => ConnKeyOf(c) == key))
-                    state.Connections.Add(ToConn(e));
+                connMap.TryAdd(ConnKeyOf(e), ToConn(e));
                 break;
             }
             case "close":
             {
-                var key = ConnKeyOf(e);
-                state.Connections.RemoveAll(c => ConnKeyOf(c) == key);
+                connMap.Remove(ConnKeyOf(e));
                 break;
             }
             case "listen_start":
             {
-                var key = ListenKeyOf(e);
-                if (!state.Listeners.Any(l => ListenKeyOf(l) == key))
-                    state.Listeners.Add(new ListenerInfo(
-                        e.Proto == "udp" ? Protocol.Udp : Protocol.Tcp,
-                        IPAddress.Parse(e.La), e.Lp, e.Pid, e.La.Contains(':')));
+                listenMap.TryAdd(ListenKeyOf(e), new ListenerInfo(
+                    e.Proto == "udp" ? Protocol.Udp : Protocol.Tcp,
+                    IPAddress.Parse(e.La), e.Lp, e.Pid, e.La.Contains(':')));
                 break;
             }
             case "listen_stop":
             {
-                var key = ListenKeyOf(e);
-                state.Listeners.RemoveAll(l => ListenKeyOf(l) == key);
+                listenMap.Remove(ListenKeyOf(e));
                 break;
             }
         }
@@ -152,20 +268,11 @@ public sealed class ReplayEngine
         p.Pid, p.Name, p.Path, p.Cmd,
         p.StartedAt is null ? null : DateTimeOffset.Parse(p.StartedAt).LocalDateTime);
 
-    private static (string, string, int, string, int, int) ConnKeyOf(ConnectionInfo c) =>
-        (ProtoName(c.Protocol), c.LocalAddress.ToString(), c.LocalPort,
-         c.RemoteAddress?.ToString() ?? "", c.RemotePort ?? 0, c.Pid);
-
     private static (string, string, int, string, int, int) ConnKeyOf(RecEvent e) =>
         (e.Proto, e.La, e.Lp, e.Ra ?? "", e.Rp ?? 0, e.Pid);
 
-    private static (string, string, int, int) ListenKeyOf(ListenerInfo l) =>
-        (ProtoName(l.Protocol), l.Address.ToString(), l.Port, l.Pid);
-
     private static (string, string, int, int) ListenKeyOf(RecEvent e) =>
         (e.Proto, e.La, e.Lp, e.Pid);
-
-    private static string ProtoName(Protocol p) => p == Protocol.Tcp ? "tcp" : "udp";
 
     private static DateTime ParseTs(string s) => DateTimeOffset.Parse(s).LocalDateTime;
 }

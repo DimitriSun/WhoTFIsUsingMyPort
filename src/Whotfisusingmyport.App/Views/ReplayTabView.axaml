@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Whotfisusingmyport.App.Controls"
+             x:Class="Whotfisusingmyport.App.Views.ReplayTabView">
+
+  <DockPanel>
+    <!-- Top Transport & Filter Strip -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" ColumnSpacing="6">
+        <Button Grid.Column="0" Classes="tonal" Content="{Binding L10n.ReplayOpen}" Click="OnOpenClick" />
+        <Button Grid.Column="1" Classes="accent" Content="{Binding PlayButtonText}" Click="OnPlayClick" MinWidth="78" />
+        <ToggleButton Grid.Column="2" Classes="chip" Content="1x" IsChecked="{Binding IsSpeed1, Mode=OneWay}" Click="OnSpeed1" />
+        <ToggleButton Grid.Column="3" Classes="chip" Content="2x" IsChecked="{Binding IsSpeed2, Mode=OneWay}" Click="OnSpeed2" />
+        <ToggleButton Grid.Column="4" Classes="chip" Content="4x" IsChecked="{Binding IsSpeed4, Mode=OneWay}" Click="OnSpeed4" />
+
+        <TextBlock Grid.Column="5" VerticalAlignment="Center" Margin="6,0"
+                   FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12"
+                   Foreground="{DynamicResource AppTextPrimary}"
+                   Text="{Binding TimeText}" />
+
+        <ComboBox Grid.Column="6" Classes="flat" Width="110"
+                  ItemsSource="{Binding LayoutNames}"
+                  SelectedIndex="{Binding LayoutIndex, Mode=TwoWay}" />
+        <ComboBox Grid.Column="7" Classes="flat" Width="126"
+                  ItemsSource="{Binding ModeNames}"
+                  SelectedIndex="{Binding ModeIndex, Mode=TwoWay}" />
+
+        <ToggleButton Grid.Column="8" Classes="chip" Content="{Binding L10n.ReplayShowExt}" IsChecked="{Binding ShowExternal, Mode=TwoWay}" />
+        <ToggleButton Grid.Column="9" Classes="chip" Content="{Binding L10n.ReplayFoldSys}" IsChecked="{Binding FoldSystem, Mode=TwoWay}" />
+
+        <!-- Flat view switch: Topology vs Connections -->
+        <StackPanel Grid.Column="10" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0">
+          <ToggleButton Classes="chip" Content="{Binding L10n.ReplayTabTopo}"
+                        IsChecked="{Binding ShowTopologyTab, Mode=OneWay}" Click="OnShowTopoClick" />
+          <ToggleButton Classes="chip" Content="{Binding L10n.ReplayTabConns}"
+                        IsChecked="{Binding ShowConnectionsTab, Mode=OneWay}" Click="OnShowConnsClick" />
+        </StackPanel>
+
+        <!-- Export Snapshot PNG / SVG -->
+        <Button Grid.Column="11" Classes="tonal" Content="{Binding L10n.TopoExport}"
+                IsEnabled="{Binding Graph, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{Binding L10n.TopoExportPng}" Click="OnExportPngClick" />
+              <MenuItem Header="{Binding L10n.TopoExportSvg}" Click="OnExportSvgClick" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+
+        <TextBlock Grid.Column="12" VerticalAlignment="Center" HorizontalAlignment="Right"
+                   Foreground="{DynamicResource AppTextMuted}" FontSize="11.5"
+                   Text="{Binding FileInfo}" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Border>
+
+    <!-- Timeline Strip (flat hairline separator, no box) -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceBg}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="16,4">
+      <controls:TimelineControl x:Name="Timeline" Height="52" />
+    </Border>
+
+    <!-- Main Content: Topology or Connection Slice -->
+    <Grid>
+      <controls:TopologyView x:Name="TopologyCanvas" IsVisible="{Binding ShowTopologyTab}" />
+
+      <DataGrid ItemsSource="{Binding Rows}" IsVisible="{Binding ShowConnectionsTab}"
+                AutoGenerateColumns="False" IsReadOnly="True"
+                CanUserResizeColumns="True" CanUserSortColumns="True"
+                GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="{Binding L10n.ColProtocol}" Binding="{Binding Protocol}" Width="68" />
+          <DataGridTextColumn Header="{Binding L10n.ColState}" Binding="{Binding State}" Width="120" />
+          <DataGridTextColumn Header="{Binding L10n.ColLocalAddr}" Binding="{Binding Local}" Width="180" />
+          <DataGridTextColumn Header="{Binding L10n.ColRemote}" Binding="{Binding Remote}" Width="180" />
+          <DataGridTextColumn Header="{Binding L10n.ColPid}" Binding="{Binding Pid}" Width="76" />
+          <DataGridTextColumn Header="{Binding L10n.ColProcess}" Binding="{Binding ProcessName}" Width="150" />
+          <DataGridTextColumn Header="{Binding L10n.ColPath}" Binding="{Binding ProcessPath}" Width="*" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </Grid>
+  </DockPanel>
+</UserControl>

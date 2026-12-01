@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             x:Class="Whotfisusingmyport.App.Views.StatsTabView">
+
+  <DockPanel Background="{DynamicResource AppSurfaceBg}">
+    <!-- Top Unified Chrome Toolbar (MD3 Cool-Tonal + Metro Flat, 1px bottom hairline) -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource AppSurfaceChrome}"
+            BorderBrush="{DynamicResource AppHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="14,8">
+      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
+        <!-- Flat Mode Toggle: Live vs Recording -->
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <ToggleButton Classes="chip" Content="{Binding L10n.StatsLive}"
+                        IsChecked="{Binding IsLiveMode, Mode=OneWay}"
+                        Click="OnLiveModeClick" />
+          <ToggleButton Classes="chip" Content="{Binding L10n.StatsRecording}"
+                        IsChecked="{Binding IsRecordingMode, Mode=OneWay}"
+                        Click="OnRecordingModeClick" />
+        </StackPanel>
+
+        <!-- Vertical Hairline -->
+        <Border Grid.Column="1" Width="1" Margin="2,3"
+                Background="{DynamicResource AppHairline}" />
+
+        <!-- Live Stats Toolbar -->
+        <Grid Grid.Column="2" IsVisible="{Binding IsLiveMode}"
+              ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <Button Grid.Column="0" Classes="tonal"
+                  Content="{Binding L10n.StatsExportLive}"
+                  IsEnabled="{Binding HasLiveSnapshot}"
+                  Click="OnExportLiveClick" />
+          <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right"
+                     Foreground="{DynamicResource AppTextMuted}" FontSize="12"
+                     Text="{Binding LiveSummary}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <!-- Recording Stats Toolbar (SINGLE dimension ComboBox) -->
+        <Grid Grid.Column="2" IsVisible="{Binding IsRecordingMode}"
+              ColumnDefinitions="Auto,Auto,Auto,Auto,*" ColumnSpacing="8">
+          <Button Grid.Column="0" Classes="accent"
+                  Content="{Binding L10n.StatsOpen}"
+                  Click="OnOpenClick" />
+          <Button Grid.Column="1" Classes="tonal"
+                  Content="{Binding L10n.StatsExportCsv}"
+                  IsEnabled="{Binding HasLoadedRecording}"
+                  Click="OnExportCsvClick" />
+          <Button Grid.Column="2" Classes="tonal"
+                  Content="{Binding L10n.StatsExportJson}"
+                  IsEnabled="{Binding HasLoadedRecording}"
+                  Click="OnExportJsonClick" />
+          <ComboBox Grid.Column="3" Classes="flat" Width="116"
+                    ItemsSource="{Binding DimensionNames}"
+                    SelectedIndex="{Binding DimensionIndex, Mode=TwoWay}" />
+          <TextBlock Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right"
+                     Foreground="{DynamicResource AppTextMuted}" FontSize="12"
+                     Text="{Binding RecFileInfo}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Grid>
+    </Border>
+
+    <!-- Body: Live Stats OR Recording Stats -->
+    <Grid>
+      <!-- LIVE STATS VIEW -->
+      <Grid IsVisible="{Binding IsLiveMode}" RowDefinitions="*,*">
+        <!-- Top Row: 1* Donut State Distribution | 2* Top 10 Active Processes -->
+        <Grid Grid.Row="0" ColumnDefinitions="1*,2*">
+          <Border Grid.Column="0"
+                  BorderBrush="{DynamicResource AppHairline}"
+                  BorderThickness="0,0,1,0"
+                  Padding="16,12,16,8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="section-title"
+                         Text="{Binding L10n.StatsStateDist}"
+                         Margin="0,0,0,6" />
+              <lvc:PieChart x:Name="StatePieChart" LegendPosition="Right" AnimationsSpeed="00:00:00" />
+            </DockPanel>
+          </Border>
+
+          <Border Grid.Column="1" Padding="16,12,16,8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="section-title"
+                         Text="{Binding L10n.StatsTopProcs}"
+                         Margin="0,0,0,6" />
+              <lvc:CartesianChart x:Name="TopChart" LegendPosition="Hidden" AnimationsSpeed="00:00:00" />
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- Bottom Row: Live Connection Trend Line Chart -->
+        <Border Grid.Row="1"
+                BorderBrush="{DynamicResource AppHairline}"
+                BorderThickness="0,1,0,0"
+                Padding="16,12,16,10">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="section-title"
+                       Text="{Binding L10n.StatsTrend}"
+                       Margin="0,0,0,6" />
+            <lvc:CartesianChart x:Name="TrendChart" LegendPosition="Top" AnimationsSpeed="00:00:00" />
+          </DockPanel>
+        </Border>
+      </Grid>
+
+      <!-- RECORDING STATS VIEW -->
+      <Grid IsVisible="{Binding IsRecordingMode}" RowDefinitions="Auto,*,240">
+        <!-- Subtle Recording Summary Strip -->
+        <Border Grid.Row="0" IsVisible="{Binding HasRecSummary}"
+                Background="{DynamicResource AppSurfaceBg}"
+                BorderBrush="{DynamicResource AppHairline}"
+                BorderThickness="0,0,0,1"
+                Padding="16,6">
+          <TextBlock Text="{Binding RecSummary}"
+                     Foreground="{DynamicResource AppTextSecondary}"
+                     FontSize="12" TextTrimming="CharacterEllipsis" />
+        </Border>
+
+        <!-- Side-by-Side Recording Charts -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*">
+          <Border Grid.Column="0"
+                  BorderBrush="{DynamicResource AppHairline}"
+                  BorderThickness="0,0,1,0"
+                  Padding="16,12,16,8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="section-title"
+                         Text="{Binding L10n.StatsTrend}"
+                         Margin="0,0,0,6" />
+              <lvc:CartesianChart x:Name="RecTrendChart" LegendPosition="Top" AnimationsSpeed="00:00:00.20" />
+            </DockPanel>
+          </Border>
+
+          <Border Grid.Column="1" Padding="16,12,16,8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="section-title"
+                         Text="{Binding L10n.StatsLegendRate}"
+                         Margin="0,0,0,6" />
+              <lvc:CartesianChart x:Name="RecRateChart" LegendPosition="Top" AnimationsSpeed="00:00:00.20" />
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- Hairline-Separated Aggregation Table -->
+        <Border Grid.Row="2"
+                BorderBrush="{DynamicResource AppHairline}"
+                BorderThickness="0,1,0,0">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Padding="16,8,16,6">
+              <TextBlock Classes="section-title" Text="{Binding L10n.StatsAggTitle}" />
+            </Border>
+            <DataGrid ItemsSource="{Binding AggregateRows}"
+                      AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserResizeColumns="True" CanUserSortColumns="True"
+                      GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="{Binding Col1Header}" Binding="{Binding Primary}" Width="180" />
+                <DataGridTextColumn Header="{Binding L10n.ColConnCount}" Binding="{Binding ConnCount}" Width="110" />
+                <DataGridTextColumn Header="{Binding L10n.ColListenCount}" Binding="{Binding ListenCount}" Width="110" />
+                <DataGridTextColumn Header="{Binding Col2Header}" Binding="{Binding Secondary}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</UserControl>

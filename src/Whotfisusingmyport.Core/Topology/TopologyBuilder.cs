@@ -12,11 +12,21 @@ namespace Whotfisusingmyport.Core.Topology;
 /// </summary>
 public static class TopologyBuilder
 {
-    public static TopologyGraph Build(ReplayState state, AggregateMode mode, bool showExternal, bool foldSystem)
+    public static TopologyGraph Build(
+        ReplayState state,
+        AggregateMode mode,
+        bool showExternal,
+        bool foldSystem,
+        TopologyLabels? labels = null)
     {
+        var sysLabel = labels?.SystemService ?? "系统服务";
+        var extDefaultLabel = labels?.External ?? "外网";
+
         var g = new TopologyGraph();
         var nodes = new Dictionary<string, TopoNode>();
         var edges = new Dictionary<(string, string), TopoEdge>();
+        var nodeDistinctPids = new Dictionary<string, HashSet<int>>();
+        var extDistinctIps = new Dictionary<string, HashSet<string>>();
 
         TopoNode GetNode(string id, string label, string kind)
         {
@@ -60,7 +70,7 @@ public static class TopologyBuilder
             var p = state.Processes.TryGetValue(pid, out var d) ? d : null;
             var name = p?.Name ?? $"PID {pid}";
             if (foldSystem && IsSystemProcess(name))
-                return "系统服务";
+                return sysLabel;
             if (mode is AggregateMode.ProcessName or AggregateMode.RemoteNet)
                 return name;
             var path = p?.Path;
@@ -82,14 +92,51 @@ public static class TopologyBuilder
 
         var portNodes = new Dictionary<(string, int), TopoNode>();
 
-        // 端口模式节点：按进程分组时设置组信息（进程名画在组框上，节点只标端口号）
-        void SetPortNodeGroup(TopoNode node, int pid)
+        // 端口模式节点：按进程分组时设置组信息，并补充 PID/路径/端口/协议元数据
+        void PopulatePortNode(TopoNode node, string proto, int port, int? ownerPid)
         {
-            if (mode == AggregateMode.PortWithProcess)
+            node.Protocol ??= proto;
+            node.Port ??= port;
+            if (ownerPid is int pid)
             {
-                node.GroupId = ProcId(pid);
-                node.GroupLabel = ProcLabel(pid);
+                node.Pid ??= pid;
+                if (state.Processes.TryGetValue(pid, out var proc) && !string.IsNullOrEmpty(proc.Path))
+                    node.ProcessPath ??= proc.Path;
+
+                if (mode == AggregateMode.PortWithProcess)
+                {
+                    node.GroupId = ProcId(pid);
+                    node.GroupLabel = ProcLabel(pid);
+                }
             }
+        }
+
+        void PopulateProcNode(TopoNode node, int pid)
+        {
+            if (!nodeDistinctPids.TryGetValue(node.Id, out var set))
+                nodeDistinctPids[node.Id] = set = new HashSet<int>();
+            set.Add(pid);
+            node.ChildCount = set.Count;
+
+            if (node.Id == "sys:system") return;
+
+            node.Pid ??= pid;
+            if (state.Processes.TryGetValue(pid, out var proc) && !string.IsNullOrEmpty(proc.Path))
+                node.ProcessPath ??= proc.Path;
+
+            if (node.Port is null && pidFirstPort.TryGetValue(pid, out var lp))
+            {
+                node.Protocol ??= lp.Item1;
+                node.Port ??= lp.Item2;
+            }
+        }
+
+        void TrackExtNode(TopoNode node, IPAddress remote)
+        {
+            if (!extDistinctIps.TryGetValue(node.Id, out var set))
+                extDistinctIps[node.Id] = set = new HashSet<string>();
+            set.Add(remote.ToString());
+            node.ChildCount = set.Count;
         }
 
         foreach (var c in state.Connections)
@@ -112,7 +159,7 @@ public static class TopologyBuilder
                             portNodes[key] = pn;
                         }
                         pn.Weight++;
-                        SetPortNodeGroup(pn, lpid);
+                        PopulatePortNode(pn, key.Item1, key.Item2, lpid);
 
                         // 客户端本地端口也是监听端口 → 画"端口→端口"内部互连箭头（临时端口客户端不画）
                         var clientKey = (ProtoName(c.Protocol), c.LocalPort);
@@ -124,7 +171,7 @@ public static class TopologyBuilder
                                 portNodes[clientKey] = cp;
                             }
                             cp.Weight++;
-                            SetPortNodeGroup(cp, cpid);
+                            PopulatePortNode(cp, clientKey.Item1, clientKey.Item2, cpid);
                             AddEdge(cp.Id, pn.Id, c.RemotePort?.ToString());
                         }
                     }
@@ -133,8 +180,14 @@ public static class TopologyBuilder
                         var from = ProcId(c.Pid);
                         var to = ProcId(lpid);
                         AddEdge(from, to, c.RemotePort?.ToString());
-                        GetNode(from, ProcLabel(c.Pid), "proc").Weight++;
-                        GetNode(to, ProcLabel(lpid), "proc").Weight++;
+
+                        var fromNode = GetNode(from, ProcLabel(c.Pid), "proc");
+                        fromNode.Weight++;
+                        PopulateProcNode(fromNode, c.Pid);
+
+                        var toNode = GetNode(to, ProcLabel(lpid), "proc");
+                        toNode.Weight++;
+                        PopulateProcNode(toNode, lpid);
                     }
                 }
             }
@@ -143,7 +196,7 @@ public static class TopologyBuilder
                 g.ExternalConnCount++;
                 var (extId, extLabel) = mode == AggregateMode.RemoteNet
                     ? ExtNet(remote)
-                    : ("ext:all", "外网");
+                    : ("ext:all", extDefaultLabel);
 
                 if (mode is AggregateMode.Port or AggregateMode.PortWithProcess)
                 {
@@ -161,17 +214,26 @@ public static class TopologyBuilder
                         portNodes[key] = pn;
                     }
                     pn.Weight++;
-                    listenerByPort.TryGetValue(key, out var ownerPid);
-                    SetPortNodeGroup(pn, ownerPid);
+                    int? ownerPid = listenerByPort.TryGetValue(key, out var foundPid) ? foundPid : null;
+                    PopulatePortNode(pn, key.Item1, key.Item2, ownerPid);
                     AddEdge(pn.Id, extId);
-                    GetNode(extId, extLabel, "ext").Weight++;
+
+                    var extNode = GetNode(extId, extLabel, "ext");
+                    extNode.Weight++;
+                    TrackExtNode(extNode, remote);
                 }
                 else
                 {
                     var from = ProcId(c.Pid);
                     AddEdge(from, extId);
-                    GetNode(from, ProcLabel(c.Pid), "proc").Weight++;
-                    GetNode(extId, extLabel, "ext").Weight++;
+
+                    var fromNode = GetNode(from, ProcLabel(c.Pid), "proc");
+                    fromNode.Weight++;
+                    PopulateProcNode(fromNode, c.Pid);
+
+                    var extNode = GetNode(extId, extLabel, "ext");
+                    extNode.Weight++;
+                    TrackExtNode(extNode, remote);
                 }
             }
         }
@@ -182,10 +244,15 @@ public static class TopologyBuilder
             foreach (var l in state.Listeners)
             {
                 var key = (ProtoName(l.Protocol), l.Port);
-                if (!portNodes.ContainsKey(key))
+                if (!portNodes.TryGetValue(key, out var pn))
                 {
-                    var pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");
-                    SetPortNodeGroup(pn, l.Pid);
+                    pn = GetNode($"port:{key.Item1}:{key.Item2}", key.Item2.ToString(), "port");
+                    portNodes[key] = pn;
+                    PopulatePortNode(pn, key.Item1, key.Item2, l.Pid);
+                }
+                else
+                {
+                    PopulatePortNode(pn, key.Item1, key.Item2, l.Pid);
                 }
             }
         }
